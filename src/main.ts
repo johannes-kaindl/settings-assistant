@@ -1,6 +1,6 @@
-import { Component, MarkdownRenderer, Notice, Plugin, getLanguage, normalizePath, type WorkspaceLeaf } from "obsidian";
+import { Component, MarkdownRenderer, Notice, Plugin, normalizePath, type WorkspaceLeaf } from "obsidian";
 import "./i18n/strings";
-import { getLang, pickLang, setLang, t } from "./vendor/kit/i18n";
+import { getLang, t } from "./vendor/kit/i18n";
 import { thinkingLevelTexts, thinkingOffTexts } from "./vendor/kit-obsidian/thinking-control";
 import { openChatLeaf } from "./vendor/kit-obsidian/chat-leaf";
 import { createChatArchive, type ChatArchive } from "./vendor/kit/chat-archive-store";
@@ -14,7 +14,8 @@ import { loadSettings, type SettingsAssistantSettings } from "./core/settings";
 import { applyLlmPatch, toLlmSettings } from "./core/llm-settings";
 import { ApplyService } from "./obsidian/apply-service";
 import { createSettingsAssistantApi, type SettingsAssistantApi } from "./obsidian/api";
-import { openPluginSettings } from "./obsidian/apply-modal";
+import { openPluginSettings } from "./vendor/kit-obsidian/plugin-settings";
+import { initPluginLanguage } from "./vendor/kit-obsidian/plugin-language";
 import { renderProfileBlock } from "./obsidian/profile-block";
 import { CHAT_MODE, SettingsAssistantSettingTab } from "./obsidian/settings-tab";
 import { listSnapshots, pickUndoTarget } from "./obsidian/snapshots";
@@ -24,10 +25,6 @@ import { openExportState } from "./obsidian/export-state";
 import { installedPlugins } from "./obsidian/plugin-host";
 import { targetPath } from "./core/write-policy";
 import { errorMessage } from "./vendor/kit/error-message";
-
-function safeGetLanguage(): string | null {
-  try { return getLanguage(); } catch { return null; }
-}
 
 export default class SettingsAssistantPlugin extends Plugin {
   settings: SettingsAssistantSettings = loadSettings(undefined);
@@ -45,7 +42,7 @@ export default class SettingsAssistantPlugin extends Plugin {
   private archive!: ChatArchive;
 
   async onload(): Promise<void> {
-    setLang(pickLang(safeGetLanguage()));
+    initPluginLanguage();
     const raw: unknown = await this.loadData();
     this.settings = loadSettings(raw);
     // `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein.

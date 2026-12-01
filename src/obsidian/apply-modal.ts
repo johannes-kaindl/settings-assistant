@@ -4,14 +4,7 @@ import { tn } from "../i18n/plural";
 import type { CheckRow } from "../core/reconcile";
 import { sameTarget, targetKey } from "../core/types";
 import { renderCheckRows } from "./check-rows-view";
-
-/** `app.setting` ist nicht in obsidian.d.ts; undokumentiert, deshalb mit Formcheck. */
-export function openPluginSettings(app: App, id: string): void {
-  const s = (app as unknown as { setting?: { open?: () => void; openTabById?: (id: string) => unknown } }).setting;
-  if (!s || typeof s.open !== "function") return;
-  s.open();
-  s.openTabById?.(id);
-}
+import { openPluginSettings } from "../vendor/kit-obsidian/plugin-settings";
 
 class ApplyModal extends Modal {
   private done: ((rows: CheckRow[] | null) => void) | null;

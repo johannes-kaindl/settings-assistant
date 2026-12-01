@@ -1,4 +1,5 @@
 // uebernommen aus obsidian-transmute/src/core/vault/snapshot.ts, 2026-10-03
+import { fnv1a32Hex } from "../vendor/kit/fnv1a";
 // Angepasst: Herkunft statt Regel im Manifest, `existed` je Datei (eine data.json kann neu entstehen),
 // Rotation über GFS (Kit `rotation`) statt fester Anzahl.
 
@@ -21,12 +22,8 @@ export interface SnapshotManifest {
 
 /** FNV-1a (32 bit), dem die Textlänge vorangestellt ist (unverändert aus transmute). */
 export function hashText(text: string): string {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    h ^= text.charCodeAt(i);
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return `${text.length.toString(16)}-${h.toString(16).padStart(8, "0")}`;
+  // code-kit `fnv1a32Hex` mit `withLength`: dieselbe Form wie die gespeicherten `afterHash`-Werte (Länge hex, `-`, 8 Hex-Ziffern).
+  return fnv1a32Hex(text, { withLength: true });
 }
 
 /** Doppelpunkte sind auf Windows kein gültiger Pfadbestandteil. */

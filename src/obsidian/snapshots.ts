@@ -10,6 +10,7 @@ import { OBSIDIAN_FILES, type ObsidianFile, type Target } from "../core/types";
 import { selectGfsRetention, type GfsPolicy } from "../vendor/kit/rotation";
 import { readConfig, removeConfig, writeConfig } from "./config-io";
 import { ensureDir } from "../vendor/kit/ensure-dir";
+import { escapeRegExp } from "../vendor/kit/regexp-escape";
 import { disablePlugin, enablePlugin, isPluginEnabled } from "./plugin-host";
 
 /** `configDir` statt hartkodiertem Ordnernamen — der Pfad ist konfigurierbar. */
@@ -94,7 +95,7 @@ export function pickUndoTarget<T extends { manifest: { origin: string } }>(list:
 }
 
 function targetFromPath(configDir: string, path: string): Target | null {
-  const plugin = new RegExp(`^${configDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/plugins/([^/]+)/data\\.json$`).exec(path);
+  const plugin = new RegExp(`^${escapeRegExp(configDir)}/plugins/([^/]+)/data\\.json$`).exec(path);
   if (plugin?.[1]) return isValidPluginId(plugin[1]) && !isSelfPluginId(plugin[1]) ? { kind: "plugin", id: plugin[1] } : null;
   const file = path.startsWith(`${configDir}/`) ? path.slice(configDir.length + 1).replace(/\.json$/, "") : "";
   return (OBSIDIAN_FILES as readonly string[]).includes(file) ? { kind: "obsidian", file: file as ObsidianFile } : null;

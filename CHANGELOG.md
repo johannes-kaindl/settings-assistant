@@ -4,6 +4,13 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+- Two notes created at the same moment under the same name no longer silently overwrite each other: the note path is now reserved while it is being written (obsidian-kit 0.115.0).
+- On a phone without a home bar, the chat footer no longer sits 10 px under the floating navigation bar.
+
+### Changed
+- The model row explains its warning sign in a visible line below the row instead of only in a tooltip.
+
 ## [0.13.0] — 2026-11-25
 
 ### Fixed
