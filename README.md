@@ -4,7 +4,7 @@
 
 **Change app and plugin settings through reviewed profiles or a local-LLM chat — with secrets left out, a diff before every write, and snapshots to roll back.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.11.4%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero.png" width="820" alt="A note with a settings profile: each key as a row — will change, already set, key not found, and a locked secret — and an Apply button"></p>
 
@@ -24,7 +24,7 @@ Settings live in JSON files inside your configuration folder, and changing them 
 
 ## Requirements
 
-- **Obsidian 1.11.4+** (desktop or mobile; the chat was measured in Obsidian's mobile emulation on the desktop, not yet on a device). The version is the floor because API keys are kept in Obsidian's secret storage.
+- **Obsidian 1.15.1+** (desktop or mobile; the chat was measured in Obsidian's mobile emulation on the desktop, not yet on a device). The floor follows the current public Obsidian version.
 - **For the chat only:** an OpenAI-compatible local server with a chat model loaded, such as [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) or MLX — or the LLM Endpoint Manager plugin, which supplies the endpoints. New to local LLMs? The **[local LLM setup guide](https://jkaindl.de/uplink/llm-setup/)** walks you through server, model and access end to end. Profiles in notes work without any model.
 - **Not covered in version 1:** appearance and CSS, and writing `app.json`, `appearance.json`, `core-plugins.json` or `community-plugins.json`. See [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md).
 
@@ -65,8 +65,8 @@ npm run build   # produces main.js
    ```
    ````
 
-2. Press **Apply N change(s)**. A dialog lists the rows grouped by file; untick what you do not want, then confirm. A plugin that is switched on is turned off, written and turned on again, so open views of it close.
-3. To ask instead of write: run **Open settings chat** (or use the ribbon icon), name a plugin in your question, and read the answer. A proposed profile appears with the same rows and the same apply button; **Save as profile note** keeps it for another vault. To save the current state of a plugin without asking, run **Save plugin settings as profile note…** and choose the plugin; the note is the same, secrets are left out the same way.
+2. Press **Apply N change(s)**. A dialog lists the rows grouped by file; untick what you do not want, then confirm. A plugin that is switched on is turned off, written and turned on again, so open views of it close. The command **Apply profile in this note…** does the same for the block under the cursor, else for the first one.
+3. To ask instead of write: run **Open settings chat** (or use the ribbon icon), name a plugin in your question, and read the answer. A proposed profile appears with the same rows and the same apply button; **Save as profile note** keeps it for another vault (command: **Save latest suggestion as profile note**). To save the current state of a plugin without asking, run **Save plugin settings as profile note…** and choose the plugin; the note is the same, secrets are left out the same way.
 4. To undo: run **Undo last apply**, or pick a snapshot in the settings under **Snapshots**. A file that changed since the apply is shown as such and is not ticked.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/apply-dialog.png" width="550" alt="The Apply settings dialog: rows grouped by plugin with checkboxes, a reload notice, a locked secret row and the Apply 3 changes button">

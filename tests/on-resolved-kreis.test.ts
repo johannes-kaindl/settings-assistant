@@ -23,7 +23,7 @@ const DECKEL = 50;
 //   weiter auf, endlich, aber er tut es. Mit einem `await` davor (`void (async () => { await Promise.resolve(); await this.refreshChatViews(…); })()`) sind beide Tests auch am Pin 0.72.0 rot (51 > 50):
 //   die Sperre greift nach einem Warten nicht.
 
-const manifest = { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" };
+const manifest = { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" };
 
 /** Das Plugin mit einem Manager, der seine `resolve`-Aufrufe zählt, und einer offenen Chat-Ansicht (sonst liefe `refreshChatViews` leer und der Test sähe nie etwas). */
 async function openPluginWithChat() {

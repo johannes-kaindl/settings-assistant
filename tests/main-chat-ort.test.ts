@@ -7,7 +7,7 @@ import { VIEW_TYPE_SA_CHAT } from "../src/obsidian/chat-host";
 async function plugin(app: ReturnType<typeof makeFakeApp>): Promise<SettingsAssistantPlugin> {
   (app as any).vault.configDir = ".obsidian";
   (app as any).vault.adapter = { exists: async () => false, list: async () => ({ files: [], folders: [] }) };
-  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "Settings Assistant", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false } as never);
+  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "Settings Assistant", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false } as never);
   (p as unknown as { loadData: () => Promise<unknown> }).loadData = () => Promise.resolve({});
   (p as unknown as { saveData: () => Promise<void> }).saveData = () => Promise.resolve();
   (p as unknown as { addChild: () => void }).addChild = () => {};

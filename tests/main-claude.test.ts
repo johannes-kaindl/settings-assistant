@@ -26,7 +26,7 @@ function managerApp() {
 describe("Claude als Endpunkt des Endpunkt-Managers", () => {
   it("die Verbindung fragt den Manager auch nach Endpunkten mit Transport „anthropic“", async () => {
     const { app, asked } = managerApp();
-    const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
+    const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
     (p as unknown as { loadData: () => Promise<unknown> }).loadData = () => Promise.resolve({});
     (p as unknown as { saveData: () => Promise<void> }).saveData = () => Promise.resolve();
     (p as unknown as { addChild: () => void }).addChild = () => {};

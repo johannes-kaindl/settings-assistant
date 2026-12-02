@@ -21,7 +21,7 @@ async function setup(files: Record<string, string>, manifests: Record<string, { 
   const created: Array<{ path: string; text: string }> = [];
   // Eine angelegte Notiz liegt danach im Adapter (wie im echten Vault), damit ein zweites Anlegen den Namen belegt findet.
   (app as any).vault.create = vi.fn(async (path: string, text: string) => { created.push({ path, text }); files[path] = text; return {}; });
-  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
+  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
   (p as unknown as { loadData: () => Promise<unknown> }).loadData = () => Promise.resolve({});
   (p as unknown as { saveData: () => Promise<void> }).saveData = () => Promise.resolve();
   (p as unknown as { addChild: () => void }).addChild = () => {};

@@ -8,7 +8,7 @@ describe("Befehl „Undo last apply“", () => {
     const app = makeFakeApp();
     (app as any).vault.configDir = ".obsidian";
     (app as any).vault.adapter = { exists: async () => false, list: async () => ({ files: [], folders: [] }) };
-    const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
+    const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
     (p as unknown as { loadData: () => Promise<unknown> }).loadData = () => Promise.resolve({});
     (p as unknown as { saveData: () => Promise<void> }).saveData = () => Promise.resolve();
     (p as unknown as { addChild: () => void }).addChild = () => {};   // der Mock-Plugin kennt addChild nicht

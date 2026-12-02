@@ -4,7 +4,7 @@
 
 **Einstellungen von App und Plugins über geprüfte Profile oder einen Chat mit einem lokalen LLM ändern — Geheimnisse bleiben draußen, vor jedem Schreiben steht ein Diff, Schnappschüsse erlauben das Zurückholen.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.11.4%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero.png" width="820" alt="Eine Notiz mit einem Settings-Profil: jeder Schlüssel als Zeile — wird geändert, bereits gesetzt, Schlüssel nicht gefunden und ein gesperrtes Geheimnis — und ein Anwenden-Knopf"></p>
 
@@ -24,7 +24,7 @@ Einstellungen liegen als JSON-Dateien im Konfigurationsordner, und sie von Hand 
 
 ## Voraussetzungen
 
-- **Obsidian 1.11.4+** (Desktop oder Mobil; der Chat ist in der Mobil-Emulation von Obsidian am Desktop gemessen, noch nicht auf einem Gerät). Die Version ist die Untergrenze, weil API-Schlüssel im Schlüsselbund von Obsidian liegen.
+- **Obsidian 1.15.1+** (Desktop oder Mobil; der Chat ist in der Mobil-Emulation von Obsidian am Desktop gemessen, noch nicht auf einem Gerät). Die Mindestversion folgt der aktuellen öffentlichen Obsidian-Version.
 - **Nur für den Chat:** ein OpenAI-kompatibler lokaler Server mit geladenem Chat-Modell, etwa [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) oder MLX — oder das Plugin LLM Endpoint Manager, das die Endpunkte liefert. Neu bei lokalen LLMs? Der **[Setup-Guide für lokale LLMs](https://jkaindl.de/uplink/llm-setup/)** führt dich von Server über Modell bis zum Zugriff. Profile in Notizen funktionieren ohne jedes Modell.
 - **In Version 1 nicht enthalten:** Erscheinungsbild und CSS sowie das Schreiben von `app.json`, `appearance.json`, `core-plugins.json` und `community-plugins.json`. Siehe [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md) (Englisch).
 
@@ -65,8 +65,8 @@ npm run build   # erzeugt main.js
    ```
    ````
 
-2. Drücke **N Änderung(en) anwenden**. Ein Dialog listet die Zeilen nach Datei gruppiert; hake ab, was du nicht willst, und bestätige. Ein eingeschaltetes Plugin wird ausgeschaltet, beschrieben und wieder eingeschaltet, offene Ansichten davon schließen sich.
-3. Fragen statt schreiben: Führe **Einstellungs-Chat öffnen** aus (oder nimm das Ribbon-Symbol), nenne in deiner Frage ein Plugin und lies die Antwort. Ein vorgeschlagenes Profil erscheint mit denselben Zeilen und demselben Anwenden-Knopf; **Als Profilnotiz speichern** hebt es für einen anderen Vault auf. Den Ist-Stand eines Plugins ohne Frage speicherst du mit **Plugin-Stand als Profilnotiz speichern…**: Plugin wählen, die Notiz ist dieselbe, Geheimnisse bleiben genauso draußen.
+2. Drücke **N Änderung(en) anwenden**. Ein Dialog listet die Zeilen nach Datei gruppiert; hake ab, was du nicht willst, und bestätige. Ein eingeschaltetes Plugin wird ausgeschaltet, beschrieben und wieder eingeschaltet, offene Ansichten davon schließen sich. Der Befehl **Profil dieser Notiz anwenden…** tut dasselbe für den Block unter dem Cursor, sonst für den ersten.
+3. Fragen statt schreiben: Führe **Einstellungs-Chat öffnen** aus (oder nimm das Ribbon-Symbol), nenne in deiner Frage ein Plugin und lies die Antwort. Ein vorgeschlagenes Profil erscheint mit denselben Zeilen und demselben Anwenden-Knopf; **Als Profilnotiz speichern** hebt es für einen anderen Vault auf (Befehl: **Letzten Vorschlag als Profilnotiz speichern**). Den Ist-Stand eines Plugins ohne Frage speicherst du mit **Plugin-Stand als Profilnotiz speichern…**: Plugin wählen, die Notiz ist dieselbe, Geheimnisse bleiben genauso draußen.
 4. Zurücknehmen: Führe **Letztes Anwenden zurücknehmen** aus oder wähle in den Einstellungen unter **Schnappschüsse** einen Schnappschuss. Eine Datei, die sich seit dem Anwenden geändert hat, wird so angezeigt und ist nicht angehakt.
 
 <img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/apply-dialog.png" width="550" alt="Der Dialog Settings anwenden: Zeilen je Plugin gruppiert mit Häkchen, Neuladen-Hinweis, gesperrte Geheimnis-Zeile und der Knopf Apply 3 changes">

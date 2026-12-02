@@ -14,7 +14,7 @@ async function lade(gespeichert: unknown) {
   (app as any).vault.configDir = ".obsidian";
   (app as any).vault.adapter = { exists: async () => false, list: async () => ({ files: [], folders: [] }) };
   (app as any).plugins = { plugins: {} };
-  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.11.4", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
+  const p = new SettingsAssistantPlugin(app as never, { id: "settings-assistant", name: "x", version: "0", minAppVersion: "1.15.1", description: "", author: "", authorUrl: "", isDesktopOnly: false, dir: "" } as never);
   (p as unknown as { loadData: () => Promise<unknown> }).loadData = () => Promise.resolve(gespeichert);
   (p as unknown as { saveData: () => Promise<void> }).saveData = () => Promise.resolve();
   (p as unknown as { addChild: () => void }).addChild = () => {};
