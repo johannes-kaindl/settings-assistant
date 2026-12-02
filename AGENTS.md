@@ -18,7 +18,9 @@ Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIO
 
 ## Architecture principles
 
-**PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles Fachliche liegt in `src/core/` und ist in Node testbar; `npm run check:pure` nagelt das fest. Nur `main.ts`, Settings-Tab, Views und IO-Adapter importieren `obsidian`.
+**Der ganze Code liegt im Kit (seit Welle 41).** Quelle ist `obsidian-kit` `src/apps/settings-assistant/` samt Tests; hier stehen `src/main.ts` (ruft `mountSettingsAssistant`), Manifest, `styles.css` (aus den Kit-Konstanten), Doku, GUI-Smoke und ein Verdrahtungstest. Fachänderungen macht man im Kit und vendort neu; eigener Code hier trägt die Beweislast.
+
+**PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles Fachliche liegt im `core/` der App und ist in Node testbar; `npm run check:pure` nagelt das an der vendorten Kopie fest. Nur Controller, Settings-Tab, Views und IO-Adapter importieren `obsidian`.
 
 **Kit-first:** Geteilter Code kommt vendored aus `obsidian-kit` und `code-kit` (`tools/kit-sync.json`, `bash tools/sync-kit.sh`, `--check` misst Drift). Vendorte Dateien unter `src/vendor/` und `tests/vendor/` werden nie von Hand editiert. Übernommene Dateien tragen in Zeile 1 `// uebernommen aus <repo>/<pfad>, <YYYY-MM-DD>`.
 
@@ -29,11 +31,11 @@ Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIO
 - Geheimnis = Name passt (`apikey`, `api_key`, `api-key`, `token`, `secret`, `password`, `credential`, `cookie`, `email`, `/auth(?!or(?!iz))/` — `authorization`, `authorize`, `oauth` sind geheim, `author`, `authorUrl`, `authors` frei) und Wert ist nicht-leerer Text oder Objekt/Liste. Geheimnisse verlassen das Plugin nie (kein Profil, kein LLM, keine API).
 - Schnappschuss vor jedem Schreiben; scheitert er, wird nichts geschrieben. Bei Fehler anhalten, nie automatisch zurückrollen.
 - Ein Anwenden zur Zeit (auch über die API). Das eigene Plugin wird nie aus-/eingeschaltet.
-- UI nach `UI-STANDARD.md` §8 (Hilfe-Zeile zuerst, Confirm-Kanon, Status-Vokabel `is-checking`/`is-ok`/`is-error`/`is-warning`, nur Theme-CSS-Variablen). Alle UI-Texte in `src/i18n/strings.ts` (en + de).
+- UI nach `UI-STANDARD.md` §8 (Hilfe-Zeile zuerst, Confirm-Kanon, Status-Vokabel `is-checking`/`is-ok`/`is-error`/`is-warning`, nur Theme-CSS-Variablen). Alle UI-Texte in `strings.ts` der App (en + de).
 
 ## Architecture
 
-Der reine Kern liegt in `src/core/` (kein `obsidian`-Import, `npm run check:pure` nagelt das fest), die dünnen Adapter in `src/obsidian/`. Modul für Modul steht es in [`docs/internal/architecture.md`](docs/internal/architecture.md) — lesen, bevor du `src/core/` oder die Adapter anfasst.
+Der reine Kern liegt in `core/` der App (`src/vendor/kit-app/settings-assistant/`, Quelle im Kit), die dünnen Adapter in `obsidian/`. Modul für Modul steht es in [`docs/internal/architecture.md`](docs/internal/architecture.md) — lesen, bevor du die App anfasst.
 
 ## Befehle und Eingänge
 
@@ -73,17 +75,17 @@ Conventional Commits, nur berührte Dateien per Pathspec (nie `git add -A`), Gat
 - `minAppVersion` folgt der aktuellen öffentlichen Obsidian-Version (1.15.1); die API-Schlüssel der lokalen Endpunkt-Liste liegen im Schlüsselbund (`app.secretStorage`). Klartext-Schlüssel werden beim ersten Start migriert und aus der `data.json` entfernt. Wo der Schlüsselbund fehlt, bliebe der Klartext bis zur Migration stehen (CHANGELOG „Known issues“).
 - `ProfileError.detail` (rohe `JSON.parse`-Meldung) wird NIE angezeigt, gespeichert, geloggt, in den Chat-Kontext oder über die API gegeben: V8 hängt dem Fehler den Quelltext an, und der kann ein Geheimnis enthalten. Konsumenten zeigen nur `code`; die API gibt nur das Wort zurück.
 - `neutralizeModelMarkdown` läuft (im Schreiber des Kit-Chatfensters) über jede Chat-Antwort, bevor sie gerendert wird: `MarkdownRenderer` lädt Bilder, Embeds und HTML von selbst und führt die Codeblock- und Inline-Prozessoren ALLER Plugins aus (Dataview-JS `dataviewjs`/`$=` wäre Codeausführung), und Modellausgabe ist nicht vertrauenswürdig. Strategie „entfernen statt erkennen“: jedes Backtick wird `ˋ` (U+02CB), jede Folge von ≥ 3 Tilden `˜` (U+02DC) — so entsteht weder Zaun noch Inline-Code, egal welche Zeilenenden, Einzüge oder Span-Längen der Renderer anders liest als eine Regex. Code-Formatierung in Antworten geht dafür verloren (akzeptiert). `stripProfileBlocks` läuft als `answerTransform` je stabilem Abschnitt vorher. Links bleiben (ein Klick ist eine Nutzerhandlung), aber ihre Ziele kappt der `domGuard` des Kit-Chatfensters (code-kit `link-guard`, seit Kit 0.70.0): `javascript:`, `data:`, `vbscript:`, `file:` und `app:` immer, `obsidian://` solange die Option `allowObsidianLinks` aus ist (hier nie gesetzt, Default aus). Eine eigene Kappung neben dem Kit gibt es nicht und kommt nicht zurück; der Smoke-Punkt P37 misst sie am echten Fenster.
-- `onResolved` der Verbindung bleibt unverdrahtet: `refreshChatViews` → `reload()` → `llm.resolve()` rief es im Kreis (Welle 27); der Wächter ist `tests/on-resolved-kreis.test.ts`.
+- `onResolved` der Verbindung bleibt unverdrahtet: `refreshChatViews` → `reload()` → `llm.resolve()` rief es im Kreis (Welle 27); der Wächter ist `tests/apps/settings-assistant/on-resolved-kreis.test.ts` im Kit.
 - Das Neu-Symbol (`.okit-chat-new`) ist bei leerem Gespräch und im Lauf gesperrt: ein Treiber sendet erst und prüft danach, dass der Klick wirkte (`neuBeginnen` in `scripts/gui-smoke.ts`), statt `if (nb) nb.click()` zu rufen. Der Smoke ist unter Last nicht immer grün (zwei von drei Vollläufen am 2026-11-01 in der Spitzenlast, Ursache ungeklärt): ein einzelner roter Lauf ist erst nach Wiederholung ein Befund.
 - Eigener-Plugin-Schutz: `settings-assistant` wird nie über ein Profil geschrieben (Prüfzeile `read-only`), nie aus- oder eingeschaltet (`plugin-host.ts` wirft `self`), nicht über `readSettings` ausgegeben (`own-settings`) und fehlt in der Plugin-Liste des Chats. Grund: ein Neuladen mitten im Anwenden würde die eigene Oberfläche löschen.
 - Der Vertrauens-/Restricted-Mode-/`.asar`-Vorlauf einer frischen Zweitinstanz steht im Dach-`../AGENTS.md`; der Treiber erledigt ihn selbst. Der erste Lauf nach Profilanlage ist ein Aufwärmlauf und zählt nicht.
 - Schnappschüsse kopieren die Datei unverändert, Geheimnisse eingeschlossen; sie bleiben im Konfigurationsordner des Vaults und werden nie angezeigt oder gesendet. Die Doku sagt das offen (`docs/explanation-secrets.md`); das ist keine Lücke, die ein Schwärzen im Schnappschuss schließen dürfte, weil das Zurückholen sonst die Geheimnisse löschen würde.
 - Zahlenschlüssel wie `"10"` sortiert JavaScript in Objekten nach vorn (siehe `patch.ts`, im CHANGELOG unter „Known issues“).
-- Doku ist eine Zusage (CORE-META-18): Bei jeder Änderung an Befehlen, Einstellungs-Bezeichnungen, Prüfzeilen-Texten oder Fehlertexten die Stellen in `README.md`, `README.de.md` und `docs/` mit dem Wortlaut aus `src/i18n/strings.ts` gegenhalten; die Nutzer-Doku zitiert diese Texte wörtlich.
+- Doku ist eine Zusage (CORE-META-18): Bei jeder Änderung an Befehlen, Einstellungs-Bezeichnungen, Prüfzeilen-Texten oder Fehlertexten die Stellen in `README.md`, `README.de.md` und `docs/` mit dem Wortlaut aus `strings.ts` der App gegenhalten; die Nutzer-Doku zitiert diese Texte wörtlich.
 
 ## Context index
 
-- Bevor du den Ort des Chats auf dem Handy, den Abstand am Chat-Wirt (`styles.css`) oder die Messung `chat-layout` änderst: `.claude/rules/chat-auf-dem-handy.md`.
+- Bevor du den Ort des Chats auf dem Handy, den Abstand am Chat-Wirt (`styles.css`) oder die Messung `chat-layout` änderst (Code: Kit-App): `.claude/rules/chat-auf-dem-handy.md`.
 
 ## Memory
 

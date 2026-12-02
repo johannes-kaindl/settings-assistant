@@ -1555,10 +1555,10 @@ async function p43(c: Ctx): Promise<void> {
   if (MUTATION === "schwaerzen") {
     const m = await c.cdp.evaluate<{ ok: boolean; grund?: string }>(`
       const p = app.plugins.plugins[${q(PLUGIN_ID)}];
-      if (!p || typeof p.saveProfileNote !== "function") return { ok: false, grund: "saveProfileNote fehlt am Plugin" };
-      window.__saMutP43 = p.saveProfileNote;
-      const orig = p.saveProfileNote.bind(p);
-      p.saveProfileNote = async (name, text) => {
+      if (!p || typeof p.controller.saveProfileNote !== "function") return { ok: false, grund: "saveProfileNote fehlt am Plugin" };
+      window.__saMutP43 = p.controller.saveProfileNote;
+      const orig = p.controller.saveProfileNote.bind(p);
+      p.controller.saveProfileNote = async (name, text) => {
         const m = /^(\\x60{3,})settings-profile\\n([\\s\\S]*?)\\n\\1\\n?$/.exec(text);
         if (!m) return orig(name, text);
         const profil = JSON.parse(m[2]);
@@ -1600,7 +1600,7 @@ async function p43(c: Ctx): Promise<void> {
   } finally {
     // Eigener Zustand: die angelegte Notiz weg, das Blatt zu (der Folgepunkt misst nicht auf unserem Rest).
     await c.cdp.evaluate(`const f = ${q(angelegt ?? "")} ? app.vault.getAbstractFileByPath(${q(angelegt ?? "")}) : null; if (f) await app.vault.delete(f); return { ok: true };`).catch(() => undefined);
-    await c.cdp.evaluate(`const p = app.plugins.plugins[${q(PLUGIN_ID)}]; if (p && window.__saMutP43) { p.saveProfileNote = window.__saMutP43; delete window.__saMutP43; } return { ok: true };`).catch(() => undefined);
+    await c.cdp.evaluate(`const p = app.plugins.plugins[${q(PLUGIN_ID)}]; if (p && window.__saMutP43) { p.controller.saveProfileNote = window.__saMutP43; delete window.__saMutP43; } return { ok: true };`).catch(() => undefined);
   }
 }
 
@@ -1697,22 +1697,22 @@ async function p44p46(c: Ctx): Promise<void> {
       // Das Plugin selbst haengt am Manager (`main.ts`: `onEndpointManagerChanged` → `refreshChatViews`) und wuerde die Zeile neu bauen. Fuer diese Messung wird `refreshChatViews` zum Zaehler OHNE Durchruf:
       // zeichnet die Zeile trotzdem neu, hat sie sich selbst abonniert (Kit 0.87.0 `onManagerChanged`/`subscribe`), nicht der Wirt.
       await c.cdp.evaluate(`
-        const p = ${PLG}; window.__saRefresh46 = 0; window.__saRefreshOrig46 = p.refreshChatViews;
-        p.refreshChatViews = function () { window.__saRefresh46 += 1; return Promise.resolve(); };
+        const p = ${PLG}; window.__saRefresh46 = 0; window.__saRefreshOrig46 = p.controller.refreshChatViews;
+        p.controller.refreshChatViews = function () { window.__saRefresh46 += 1; return Promise.resolve(); };
         const s = document.querySelector(".okit-model-bar-select"); window.__saSelect46 = s; return { ok: true };`);
       const a2 = await fakeManagerAendere(c.cdp, { entferne: ["aus"] });
       if ("fehler" in a2) throw new Vorbedingung(a2.fehler);
       const nach = await warte(`z.gruppen.length === 2 && !z.gruppen.some((g) => g.label === "Smoke aus")`, 8000);
       const host = await c.cdp.evaluate<{ refresh: number; gleich: boolean }>(`
         const p = ${PLG}; const r = { refresh: window.__saRefresh46, gleich: document.querySelector(".okit-model-bar-select") === window.__saSelect46 };
-        p.refreshChatViews = window.__saRefreshOrig46; delete window.__saRefresh46; delete window.__saRefreshOrig46; delete window.__saSelect46; return r;`);
+        p.controller.refreshChatViews = window.__saRefreshOrig46; delete window.__saRefresh46; delete window.__saRefreshOrig46; delete window.__saSelect46; return r;`);
       record(P46, a2.hoerer >= 1 && a2.gemeldet >= 1 && nach !== null && host.gleich,
         `Hoerer am Manager ${a2.hoerer}, gemeldet ${a2.gemeldet} · Gruppen vorher ${vor.gruppen.length}, nachher ${nach === null ? "unveraendert/anders" : String(nach.gruppen.length)} (soll 2, ohne „Smoke aus“) · refreshChatViews des Wirts ${host.refresh}-mal gerufen (gesperrt, ohne Durchruf; der Aufruf ist nicht der Grund der Neuzeichnung) · dieselbe Zeile (select) ${String(host.gleich)}`);
     }
   } finally {
     await c.cdp.evaluate(`
       const p = ${PLG};
-      if (window.__saRefreshOrig46) p.refreshChatViews = window.__saRefreshOrig46;
+      if (window.__saRefreshOrig46) p.controller.refreshChatViews = window.__saRefreshOrig46;
       const m = window.__saMut; if (m) { if (m.e) p.llm.endpoints = m.e; if (m.s) p.llm.subscribe = m.s; delete window.__saMut; }
       p.settings.endpointChoice = {}; await p.saveSettings(); return { ok: true };`).catch(() => undefined);
     await entferneFakeManager(c.cdp, { invalidiere: [PLUGIN_ID] }).catch(() => undefined);
@@ -1820,15 +1820,15 @@ async function p47(c: Ctx): Promise<void> {
   if (dlg) { await dialogKlick(dlg.cdp, "cancel"); await dialogWeg(dlg.cdp); }
   const unveraendert = (await leseProbeText(c.cdp)) === vorherText;
   const antwort = ["```settings-profile", JSON.stringify({ version: 1, plugins: { [PROBE_ID]: { maxRounds: 20 } } }), "```"].join("\n");
-  const saveOhne = await c.cdp.evaluate<boolean>(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; window.__saVerlauf = pl.chatState.history; pl.chatState.history = { entries: [], nextId: 1 }; return app.commands.commands[${q(save)}]?.checkCallback(true) === true;`);
+  const saveOhne = await c.cdp.evaluate<boolean>(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; window.__saVerlauf = pl.controller.chatState.history; pl.controller.chatState.history = { entries: [], nextId: 1 }; return app.commands.commands[${q(save)}]?.checkCallback(true) === true;`);
   await clearNotices(c.cdp);
-  await c.cdp.evaluate(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; pl.chatState.history = { entries: [{ kind: "assistant", id: 1, text: ${q(antwort)}, reasoning: "", state: "done" }], nextId: 2 }; app.commands.executeCommandById(${q(save)}); return true;`);
+  await c.cdp.evaluate(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; pl.controller.chatState.history = { entries: [{ kind: "assistant", id: 1, text: ${q(antwort)}, reasoning: "", state: "done" }], nextId: 2 }; app.commands.executeCommandById(${q(save)}); return true;`);
   const notiz = await warteAufNotice(c.cdp, "Settings profile");
   const dateien = await c.cdp.evaluate<{ n: number; inhalt: boolean }>(`
     const neu = app.vault.getMarkdownFiles().filter((f) => f.basename.startsWith("Settings profile "));
     let inhalt = false;
     for (const f of neu) { if ((await app.vault.read(f)).includes('"maxRounds": 20')) inhalt = true; await app.fileManager.trashFile(f); }
-    app.plugins.plugins[${q(PLUGIN_ID)}].chatState.history = window.__saVerlauf;
+    app.plugins.plugins[${q(PLUGIN_ID)}].controller.chatState.history = window.__saVerlauf;
     const alt = app.vault.getAbstractFileByPath("ohne-profil.md"); if (alt) await app.fileManager.trashFile(alt);
     return { n: neu.length, inhalt };
   `);

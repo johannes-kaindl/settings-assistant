@@ -1,10 +1,10 @@
-// src/core darf `obsidian` nicht importieren (PROF-OBS-03/04).
+// Der reine Kern der App (aus obsidian-kit vendort) darf `obsidian` nicht importieren (PROF-OBS-03/04).
 // Bewusst ein Script und kein grep-Einzeiler: grep in package.json erfasst nur eine
 // Anfuehrungszeichen-Variante und laesst die andere still durch.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = "src/core";
+const ROOT = "src/vendor/kit-app/settings-assistant/core";
 const FORBIDDEN = /(?:from|import)\s*\(?\s*["']obsidian(\/[^"']*)?["']/;
 
 function walk(dir) {
@@ -19,7 +19,7 @@ const offenders = walk(ROOT)
   .filter((f) => FORBIDDEN.test(readFileSync(f, "utf8")));
 
 if (offenders.length > 0) {
-  console.error("src/core darf obsidian nicht importieren:");
+  console.error(`${ROOT} darf obsidian nicht importieren:`);
   for (const f of offenders) console.error(`  ${f}`);
   process.exit(1);
 }

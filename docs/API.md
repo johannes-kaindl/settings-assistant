@@ -2,7 +2,7 @@
 
 `settings-assistant` (change settings by profile or chat, with a diff, a snapshot and without secrets) offers other Obsidian plugins a narrow, versioned API: redacted reading of settings, a plan (never writes), a write path with its own confirmation dialog, and two tool definitions for foreign agent loops.
 
-Implementation: `src/obsidian/api.ts` (`createSettingsAssistantApi`). The pattern is `calendar-notes/docs/API.md`; the difference is in rule 5.
+Implementation: `obsidian-kit` `src/apps/settings-assistant/obsidian/api.ts` (`createSettingsAssistantApi`), vendored under `src/vendor/kit-app/settings-assistant/`. The pattern is `calendar-notes/docs/API.md`; the difference is in rule 5.
 
 ## Access
 

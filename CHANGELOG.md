@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+- The plugin's code now lives in the shared library (obsidian-kit, `src/apps/settings-assistant/`); this repository vendors it. Commands, settings, profiles and the provider API are unchanged.
+- Restoring a snapshot re-reads each file right before writing it. A file that changes between the check and the write is reported as an error and the restore stops there; nothing is overwritten that you did not select.
+
 ## [0.15.0] — 2026-12-02
 
 ### Added

@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.116.0"
+      "ref": "34585da"
     },
     "code-kit": {
       "ref": "0.97.0"
@@ -175,14 +175,108 @@
       ]
     },
     {
+      "dir": "src/vendor/kit-app/settings-assistant",
+      "source": "obsidian-kit",
+      "from": "src/apps/settings-assistant",
+      "modules": [
+        "index",
+        "strings",
+        "styles"
+      ],
+      "rewrite": [
+        [
+          "../../vendor/code-kit/pure/",
+          "../../kit/"
+        ],
+        [
+          "../../obsidian/",
+          "../../kit-obsidian/"
+        ],
+        [
+          "../../pure/",
+          "../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/settings-assistant/core",
+      "vendorJson": "src/vendor/kit-app/settings-assistant",
+      "source": "obsidian-kit",
+      "from": "src/apps/settings-assistant/core",
+      "modules": [
+        "apply-run",
+        "chat-ask",
+        "chat-context",
+        "llm-settings",
+        "patch",
+        "plural",
+        "profile",
+        "profile-export",
+        "profile-fence",
+        "profile-note",
+        "reconcile",
+        "settings",
+        "types",
+        "write-policy"
+      ],
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
+      "dir": "src/vendor/kit-app/settings-assistant/obsidian",
+      "vendorJson": "src/vendor/kit-app/settings-assistant",
+      "source": "obsidian-kit",
+      "from": "src/apps/settings-assistant/obsidian",
+      "modules": [
+        "api",
+        "apply-modal",
+        "apply-service",
+        "chat-answer",
+        "chat-host",
+        "check-rows-view",
+        "config-io",
+        "controller",
+        "export-state",
+        "plugin-host",
+        "profile-block",
+        "restore-modal",
+        "settings-tab",
+        "snapshots"
+      ],
+      "rewrite": [
+        [
+          "../../../vendor/code-kit/pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../obsidian/",
+          "../../../kit-obsidian/"
+        ],
+        [
+          "../../../pure/",
+          "../../../kit/"
+        ]
+      ]
+    },
+    {
       "dir": "tests/vendor/kit",
       "source": "obsidian-kit",
       "from": "src/testing",
       "modules": [
         "kit-css",
-        "obsidian-mock",
-        "linear-probe",
-        "dom-guard-probe"
+        "obsidian-mock"
       ]
     }
   ]

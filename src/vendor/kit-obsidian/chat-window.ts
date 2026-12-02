@@ -295,10 +295,9 @@ export function buildChatWindow(parent: HTMLElement, opts: ChatWindowOptions): C
   let runAnnounced = false;
   let submitting = false;
   let destroyed = false;
-  // Kein `createRunSlot` (code-kit `run-slot`, Welle 40, Task K4), mit Grund: Der Abbruch des Nutzers (`abort()`) bricht das Signal ab UND schließt denselben Lauf danach noch
-  // mit `endRun(…, aborted)` ab (Zeitgeber, Antwortansicht, Verlauf), und `endRun` bricht bei einem veralteten Lauf ab. `RunSlot.abort()` gibt den Platz frei, danach ist
-  // `run.isCurrent()` falsch, und `finish()` bricht das Signal nicht ab: für „Signal abbrechen, Lauf bis zum Abschluss aktuell lassen“ fehlt dem Baustein ein `Run.abort()`.
-  // Mit dieser Methode wäre die Umstellung klein (`runNo`, `running`, `controller` entfallen); sie ist als Rest an den Kit-Master gemeldet.
+  // Noch kein `createRunSlot` (code-kit `run-slot`): Der Abbruch des Nutzers (`abort()`) bricht das Signal ab und schließt denselben Lauf danach noch mit `endRun(…, aborted)` ab
+  // (Zeitgeber, Antwortansicht, Verlauf). Das trägt der Baustein seit code-kit 0.97.0 mit `Run.abort()` (nur das Signal, der Lauf bleibt bis `finish()` aktuell);
+  // die Umstellung (`runNo`, `running`, `controller` entfallen) steht aus, ein technischer Hinderungsgrund besteht nicht mehr.
   let controller: AbortController | null = null;
   let runStartedAt = 0;
   let timerHandle: number | null = null;
