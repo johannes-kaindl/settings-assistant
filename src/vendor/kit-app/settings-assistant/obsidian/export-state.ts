@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/apps/settings-assistant/obsidian/export-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/export-state.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Befehl „Plugin-Stand als Profilnotiz speichern“: ein Plugin wählen, seinen Ist-Stand (data.json) ohne Modell als Profilnotiz ablegen.
 // Dieselbe Notiz, derselbe Schwärz-Weg und derselbe Ablageort wie „Als Profilnotiz speichern“ im Chat; der Import ist die Notiz selbst
 // (Codeblock `settings-profile`, Anwenden über den Prüfdialog). Auswahl: Obsidian-natives FuzzySuggestModal (Vorbild `ImagePickerModal` in local-image-generator).

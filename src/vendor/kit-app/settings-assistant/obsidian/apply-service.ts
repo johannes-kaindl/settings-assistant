@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, type App } from "obsidian";
 import { t } from "../../../kit/i18n";
 import type { GfsPolicy } from "../../../kit/rotation";

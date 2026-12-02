@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.116.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/apply-run.ts
 import { applyRows } from "./patch";
 import { parseTarget, type CheckRow } from "./reconcile";
