@@ -1944,7 +1944,8 @@ async function archivOeffnen(c: Ctx, zeilen: number): Promise<number> {
 
 async function p39(c: Ctx): Promise<void> {
   await archivZuruecksetzen(c, 50);
-  await chatVorbereiten(c);
+  await chatVorbereiten(c);   // legt ein Gespraech aus einem frueheren Punkt noch ab …
+  await archivZuruecksetzen(c, 50);   // … deshalb erst danach leeren, sonst zaehlt der Punkt fremde Dateien
   const FRAGE = "Verlauf-Probe: what does maxRounds do?";
   await chatAbsenden(c, FRAGE);
   await warteAufFertig(c);
