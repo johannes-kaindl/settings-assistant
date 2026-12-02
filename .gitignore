@@ -1,5 +1,7 @@
 node_modules/
 main.js
+# das handgeschriebene Testplugin des GUI-Smoke ist Quelle, kein Build
+!fixtures/plugins/sa-probe/main.js
 main.js.map
 data.json
 .DS_Store
