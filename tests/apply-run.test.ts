@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import { parseProfile } from "../src/core/profile";
 import { reconcile } from "../src/core/reconcile";
 import { runApply, runRestore, type ApplyPorts } from "../src/core/apply-run";
-import { hashText, type SnapshotFile } from "../src/core/snapshot";
+import { runTextHash } from "../src/vendor/kit/run-manifest";
 
 const DIR = ".obs";
 const P = `${DIR}/plugins/koda-agent/data.json`;
 
 function fakePorts(files: Record<string, string>, opts: { onDisable?: (f: Record<string, string>) => void; onEnable?: (f: Record<string, string>) => void; enabled?: boolean; failSnapshot?: boolean } = {}) {
   const log: string[] = [];
-  let finished: SnapshotFile[] | null = null;
+  let finished: Array<[string, string | null]> | null = null;
   const ports: ApplyPorts = {
     read: async (p) => files[p] ?? null,
     write: async (p, t) => { log.push(`write ${p}`); files[p] = t; },
@@ -21,7 +21,7 @@ function fakePorts(files: Record<string, string>, opts: { onDisable?: (f: Record
     beginSnapshot: async (paths) => {
       if (opts.failSnapshot) throw new Error("disk full");
       log.push(`snapshot ${paths.join(",")}`);
-      return { dir: "2026-10-03T14-00-00", finish: async (f) => { finished = f; } };
+      return { dir: "2026-10-03T14-00-00", finish: async (left) => { finished = [...left]; } };
     },
   };
   return { ports, log, files, finished: () => finished };
@@ -40,7 +40,7 @@ describe("runApply", () => {
     expect(f.log).toEqual([`snapshot ${P}`, "disable koda-agent", `write ${P}`, "enable koda-agent"]);
     expect(rep.results.map((r) => r.outcome)).toEqual(["written"]);
     expect(f.files[P]).toBe('{"maxRounds":20}');
-    expect(f.finished()).toEqual([{ path: P, existed: true, afterHash: hashText('{"maxRounds":20}') }]);
+    expect(f.finished()).toEqual([[P, '{"maxRounds":20}']]);
   });
   it("(M6) prüft isWritable selbst: eine als auswählbar markierte Zeile auf die eigene Datei wird nie geschrieben", async () => {
     const SELF = `${DIR}/plugins/settings-assistant/data.json`;
@@ -82,7 +82,7 @@ describe("runApply", () => {
     // reconcile sah eine leere Datei; der Port hat keine → beim erneuten Lesen ist der Ist-Wert weiter undefined
     const rep = await runApply(rows, f.ports, { configDir: DIR, origin: "o" });
     expect(rep.results[0]!.outcome).toBe("written");
-    expect(f.finished()![0]!.existed).toBe(false);
+    expect(f.finished()![0]![0]).toBe(P);
   });
   it("stops after an error and skips the rest, enable still runs", async () => {
     const Q = `${DIR}/plugins/b/data.json`;
@@ -115,7 +115,7 @@ describe("runApply fix round 1", () => {
     const rep = await runApply(rows, f.ports, { configDir: DIR, origin: "o" });
     expect(rep.results.map((x) => x.outcome)).toEqual(["error", "skipped"]);
     expect(f.files[P]).toBe('{"k":1}');
-    expect(f.finished()).toEqual([{ path: P, existed: true, afterHash: hashText('{"k":1}') }]);
+    expect(f.finished()).toEqual([[P, '{"k":1}']]);
   });
   it("applies only rows that are checked and selectable", async () => {
     const f = fakePorts({ [P]: '{"a":1,"b":1,"c":1}' });
@@ -135,21 +135,21 @@ describe("runApply fix round 1", () => {
 describe("runRestore", () => {
   it("restores an untouched file through the same plugin cycle", async () => {
     const f = fakePorts({ [P]: '{"a":2}' });
-    const res = await runRestore([{ target: { kind: "plugin", id: "koda-agent" }, file: { path: P, existed: true, afterHash: hashText('{"a":2}') }, savedText: '{"a":1}' }], new Set(), f.ports, { origin: "restore:d" });
+    const res = await runRestore([{ target: { kind: "plugin", id: "koda-agent" }, entry: { path: P, existed: true, saved: `files/${P}`, afterHash: runTextHash('{"a":2}') }, savedText: '{"a":1}' }], new Set(), f.ports, { origin: "restore:d" });
     expect(res.results[0]!.outcome).toBe("restored");
     expect(f.files[P]).toBe('{"a":1}');
     expect(f.log).toEqual([`snapshot ${P}`, "disable koda-agent", `write ${P}`, "enable koda-agent"]);
   });
   it("leaves a file edited since alone unless forced", async () => {
     const f = fakePorts({ [P]: '{"a":3}' });
-    const item = { target: { kind: "plugin", id: "koda-agent" } as const, file: { path: P, existed: true, afterHash: hashText('{"a":2}') }, savedText: '{"a":1}' };
+    const item = { target: { kind: "plugin", id: "koda-agent" } as const, entry: { path: P, existed: true, saved: `files/${P}`, afterHash: runTextHash('{"a":2}') }, savedText: '{"a":1}' };
     expect((await runRestore([item], new Set(), f.ports, { origin: "o" })).results[0]!.outcome).toBe("changed-since");
     expect(f.files[P]).toBe('{"a":3}');
     expect((await runRestore([item], new Set([P]), f.ports, { origin: "o" })).results[0]!.outcome).toBe("restored");
   });
   it("removes a file that did not exist before", async () => {
     const f = fakePorts({ [P]: '{"a":1}' });
-    await runRestore([{ target: { kind: "plugin", id: "koda-agent" }, file: { path: P, existed: false, afterHash: hashText('{"a":1}') }, savedText: null }], new Set(), f.ports, { origin: "o" });
+    await runRestore([{ target: { kind: "plugin", id: "koda-agent" }, entry: { path: P, existed: false, saved: null, afterHash: runTextHash('{"a":1}') }, savedText: null }], new Set(), f.ports, { origin: "o" });
     expect(f.files[P]).toBeUndefined();
   });
   it("(T8-a) stops after the first write error; remaining items are reported as skipped", async () => {
@@ -158,8 +158,8 @@ describe("runRestore", () => {
     const orig = f.ports.write;
     f.ports.write = async (p, t) => { if (p === P) throw new Error("boom"); await orig(p, t); };
     const items = [
-      { target: { kind: "plugin", id: "koda-agent" } as const, file: { path: P, existed: true, afterHash: hashText('{"a":2}') }, savedText: '{"a":1}' },
-      { target: { kind: "plugin", id: "b" } as const, file: { path: Q, existed: true, afterHash: hashText('{"a":2}') }, savedText: '{"a":1}' },
+      { target: { kind: "plugin", id: "koda-agent" } as const, entry: { path: P, existed: true, saved: `files/${P}`, afterHash: runTextHash('{"a":2}') }, savedText: '{"a":1}' },
+      { target: { kind: "plugin", id: "b" } as const, entry: { path: Q, existed: true, saved: `files/${Q}`, afterHash: runTextHash('{"a":2}') }, savedText: '{"a":1}' },
     ];
     const res = await runRestore(items, new Set(), f.ports, { origin: "o" });
     expect(res.results.map((x) => [x.path, x.outcome])).toEqual([[P, "error"], [Q, "skipped"]]);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_SETTINGS, loadSettings } from "../src/core/settings";
+import { DEFAULT_SETTINGS, loadSettings, loadSettingsChecked } from "../src/core/settings";
 import { DEFAULT_GFS_POLICY } from "../src/vendor/kit/rotation";
 import { DEFAULT_CHAT_KEEP } from "../src/vendor/kit-obsidian/chat-archive-settings";
 
@@ -49,7 +49,16 @@ describe("loadSettings", () => {
 
   it("behält id und secretId der Endpunkte (Schlüsselbund-Verweis darf beim Laden nicht verloren gehen)", () => {
     const s = loadSettings({ endpoints: [{ url: "http://a:1234", id: "ab12", secretId: "settings-assistant-ab12", model: "m" }, { url: "http://b", id: 5, secretId: 7 }] });
-    expect(s.endpoints).toEqual([{ url: "http://a:1234", id: "ab12", secretId: "settings-assistant-ab12", model: "m" }, { url: "http://b" }]);
+    expect(s.endpoints).toEqual([{ url: "http://a:1234", id: "ab12", secretId: "settings-assistant-ab12", model: "m" }]);
+  });
+
+  it("verworfene Endpunkt-Zeilen und Anfrage-Felder werden gezählt, nicht still geschluckt", () => {
+    const { settings, dropped } = loadSettingsChecked({ endpoints: [{ url: "http://a" }, { url: "http://b", id: 5 }, { url: 5 }], request: { thinking: { structured: "bogus" } } });
+    expect(settings.endpoints).toEqual([{ url: "http://a" }]);
+    expect(dropped.filter((d) => d === "endpoints")).toHaveLength(2);
+    expect(dropped.some((d) => d.startsWith("request."))).toBe(true);
+    expect(loadSettingsChecked(undefined).dropped).toEqual([]);
+    expect(loadSettingsChecked({ endpoints: [{ url: "http://a" }], localModel: "old" }).dropped).toEqual([]);
   });
 
   it("prüft Endpunkte, Wahl und Request-Block", () => {
@@ -58,7 +67,8 @@ describe("loadSettings", () => {
       endpointChoice: { endpointId: "e1", model: 7 },
       request: { thinking: { structured: "bogus" } },
     });
-    expect(s.endpoints).toEqual([{ url: "http://a:1234", apiKey: "k", model: "m" }, { url: "http://b" }]);
+    // Ein blanker Text ist eine alte Zeilenform (Kit-Migration) und bleibt als Zeile; eine Zahl als URL fliegt.
+    expect(s.endpoints).toEqual([{ url: "http://a:1234", apiKey: "k", model: "m" }, { url: "x" }, { url: "http://b" }]);
     expect(s.endpointChoice).toEqual({ endpointId: "e1" });
     expect(s.request.thinking).toEqual({});
   });
@@ -73,13 +83,13 @@ describe("loadSettings", () => {
 
     it("ohne Altwert bleiben die Zeilen unverändert", () => {
       const s = loadSettings({ endpoints: rows });
-      expect(s.endpoints.map((e) => e.model)).toEqual(["own", undefined, "  "]);
+      expect(s.endpoints.map((e) => e.model)).toEqual(["own", undefined, undefined]);
     });
 
     it("ein leerer oder nicht-String-Altwert ändert nichts, der Schlüssel verschwindet trotzdem", () => {
       for (const legacy of ["", "   ", 3, null]) {
         const s = loadSettings({ endpoints: rows, localModel: legacy });
-        expect(s.endpoints.map((e) => e.model)).toEqual(["own", undefined, "  "]);
+        expect(s.endpoints.map((e) => e.model)).toEqual(["own", undefined, undefined]);
         expect("localModel" in s).toBe(false);
       }
     });

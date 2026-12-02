@@ -6,8 +6,8 @@ import type { CheckRow } from "../src/core/reconcile";
 import type { SettingsProfile } from "../src/core/types";
 import { DEFAULT_GFS_POLICY } from "../src/vendor/kit/rotation";
 
-const prune = vi.fn(async () => [] as string[]);
-vi.mock("../src/obsidian/snapshots", async (orig) => ({ ...(await orig<typeof import("../src/obsidian/snapshots")>()), pruneSnapshots: (...a: unknown[]) => (prune as (...x: unknown[]) => Promise<string[]>)(...a) }));
+const portsFor = vi.fn((_app: unknown, _policy: unknown): ApplyPorts => fakePorts().ports);
+vi.mock("../src/obsidian/snapshots", async (orig) => ({ ...(await orig<typeof import("../src/obsidian/snapshots")>()), makePorts: (a: unknown, p: unknown) => portsFor(a, p) }));
 
 import { ApplyService, formatReport, formatRestoreReport } from "../src/obsidian/apply-service";
 import { renderCheckRows } from "../src/obsidian/check-rows-view";
@@ -38,7 +38,7 @@ function fakePorts() {
   return { ports, writes, files };
 }
 
-beforeEach(() => { prune.mockClear(); Notice.instances.length = 0; });
+beforeEach(() => { portsFor.mockClear(); Notice.instances.length = 0; });
 const settings = () => ({ retention: DEFAULT_GFS_POLICY });
 
 describe("ApplyService", () => {
@@ -62,19 +62,17 @@ describe("ApplyService", () => {
     const svc = new ApplyService(fakeApp({ ".cfg/plugins/p/data.json": '{"a":1}' }), settings, { ports, confirm: async () => null });
     expect(await svc.applyInteractive(profile, "x")).toEqual({ cancelled: true });
     expect(writes).toEqual([]);
-    expect(prune).not.toHaveBeenCalled();
   });
 
-  it("nach Erfolg wird pruneSnapshots mit der Retention gerufen; origin steht im Bericht; willReload nennt aktive Plugins", async () => {
+  it("origin steht im Bericht; willReload nennt aktive Plugins; die Ports tragen die Aufbewahrung", async () => {
     const { ports, writes } = fakePorts();
+    portsFor.mockReturnValueOnce(ports);
     const confirm = vi.fn(async (rows: CheckRow[], _reload: string[]) => rows);
-    const svc = new ApplyService(fakeApp({ ".cfg/plugins/p/data.json": '{"a":1}' }), settings, { ports, confirm });
+    const svc = new ApplyService(fakeApp({ ".cfg/plugins/p/data.json": '{"a":1}' }), settings, { confirm });
     const report = await svc.applyInteractive(profile, "Codeblock note.md");
     expect(confirm.mock.calls[0]?.[1]).toEqual(["p"]);
     expect(writes).toEqual([".cfg/plugins/p/data.json"]);
-    expect(prune).toHaveBeenCalledTimes(1);
-    expect((prune.mock.calls[0] as unknown[])[2]).toEqual(DEFAULT_GFS_POLICY);
-    expect((prune.mock.calls[0] as unknown[])[3]).toEqual(["snap"]); // M3: der eigene Schnappschuss ist geschützt
+    expect(portsFor.mock.calls[0]?.[1]).toEqual(DEFAULT_GFS_POLICY); // das Kit dünnt in `finish` danach aus, der eben geschriebene Lauf bleibt (snapshots.test.ts)
     expect("origin" in report && report.origin).toBe("Codeblock note.md");
     expect(Notice.instances[0]?.message).toContain("Codeblock note.md");
   });

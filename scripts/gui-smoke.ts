@@ -113,7 +113,7 @@ const PUNKTE = [
   "P35 Fehlerzeile nennt bei einem HTTP-Fehler die Begruendung des Servers; „Send again“ sendet dieselbe Frage, die gescheiterte Runde geht nicht ans Modell",
   "P36 Denkblock ist im Strom offen und klappt nach der Antwort zu",
   "P37 Linkschutz: javascript:-, data:-, obsidian://- und file:-Links einer Antwort verlieren ihr href, ein https-Link behaelt es",
-  "P38 Einstellungs-Tab baut bei jedem Oeffnen neu auf (der Haken haelt nach hide()); Gegenprobe: ohne Haken (dispose) kein Neuaufbau",
+  "P38 Schnappschuss-Liste ist bei jedem Oeffnen des Tabs aktuell, auch fuer einen inzwischen entstandenen Lauf im alten Ablageformat; Gegenprobe: entfernt, ist die Zeile wieder weg",
   "P39 Verlauf am echten Adapter: die Runde liegt als .json im Ordner (ohne Schluessel), Neu legt ab und leert, die Liste zeigt sie, Laden setzt das Gespraech fort, Export schreibt eine .md, Loeschen entfernt die .json",
   "P40 Aufbewahrung 0: der Verlauf-Knopf verschwindet, Neu fragt zurueck, Abbrechen behaelt das Gespraech, Verwerfen leert es und schreibt nichts",
   "P41 Knopf „Plugins (n)“: am Handy (Vorfahr mit is-mobile) bei fokussierter Eingabe steht die Chip-Zeile hinter dem Knopf in der Knopfreihe, ein Tipp klappt sie auf und zu; auf dem Desktop und ohne Fokus bleibt die Zeile, der Knopf fehlt",
@@ -122,6 +122,7 @@ const PUNKTE = [
   "P44 Modellzeile mit Gruppen (obsidian-kit 0.89.0, Fake-Manager mit drei Endpunkten): ohne Manager keine Gruppe, mit Manager eine Gruppe je Endpunkt (der unerreichbare mit gesperrtem Hinweis), die Wahl unter dem zweiten Endpunkt bindet Endpunkt UND Modell",
   "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt die Zeile „Automatisch“ mit Warnzeichen und Text, die gespeicherte Wahl bleibt in der data.json und gilt wieder, sobald der Endpunkt zurueck ist",
   "P46 Selbst-Abo: meldet der Manager eine Aenderung (Endpunkt entfernt), zeichnet die Zeile neu, ohne dass der Wirt sie neu baut oder die Ansichten aktualisiert",
+  "P47 Befehle zu den Knoepfen mit Wirkung nach aussen: „Apply profile in this note…“ oeffnet den Anwenden-Dialog (ohne Profilblock nicht verfuegbar), „Save latest suggestion as profile note“ legt die Notiz an (ohne Vorschlag nicht verfuegbar)",
 ] as const;
 type PunktName = (typeof PUNKTE)[number];
 const pn = (prefix: string): PunktName => {
@@ -130,7 +131,7 @@ const pn = (prefix: string): PunktName => {
   return hit;
 };
 
-// Dataview-Messung (`--dataview`): drei eigene Punkte mit eigenem Nenner. Ohne den Schalter bleibt die Bilanz bei den 43 Punkten oben.
+// Dataview-Messung (`--dataview`): drei eigene Punkte mit eigenem Nenner. Ohne den Schalter bleibt die Bilanz bei den Punkten oben.
 const DV_PUNKTE = [
   "D1 Dataview-Kette: dataviewjs-Zaun und $=-Ausdruck einer Chat-Antwort laufen durch das echte Chat-Fenster, beide Marker bleiben leer",
   "D2 Dataview-Gegenprobe: derselbe Text ohne Neutralisierung am nackten Renderer setzt beide Marker (Dataview-JS laeuft in dieser Instanz)",
@@ -480,14 +481,19 @@ async function klickeAnwenden(cdp: Cdp, selector = `.workspace-leaf.mod-active .
   if (!ok.ok) throw new Vorbedingung(`Anwenden-Knopf (${selector}) fehlt oder ist gesperrt`);
 }
 
+/** Ordner aller Laeufe: neue unter `snapshots/by-run/`, Laeufe bis 0.14.0 direkt unter `snapshots/`. */
+const LAUF_ORDNER = `
+  const root = app.vault.configDir + ${q(SNAP_ROOT)};
+  const ordner = async (p) => ((await app.vault.adapter.exists(p)) ? (await app.vault.adapter.list(p)).folders : []);
+  const laeufe = [...(await ordner(root)).filter((f) => !f.endsWith("/by-run")), ...(await ordner(root + "/by-run"))];
+`;
+
 async function neuesterSchnappschuss(cdp: Cdp): Promise<{ dir: string; origin: string; files: string[] } | null> {
   return cdp.evaluate(`
-    const root = app.vault.configDir + ${q(SNAP_ROOT)};
-    if (!(await app.vault.adapter.exists(root))) return null;
-    const l = await app.vault.adapter.list(root);
+    ${LAUF_ORDNER}
     const all = [];
-    for (const f of l.folders) {
-      try { const m = JSON.parse(await app.vault.adapter.read(f + "/manifest.json")); all.push({ dir: f.slice(root.length + 1), at: m.at, origin: m.origin, files: m.files.map((x) => x.path) }); } catch (e) {}
+    for (const f of laeufe) {
+      try { const m = JSON.parse(await app.vault.adapter.read(f + "/manifest.json")); all.push({ dir: f.slice(root.length + 1), at: m.at, origin: m.origin, files: (m.entries ?? m.files).map((x) => x.path) }); } catch (e) {}
     }
     all.sort((a, b) => (a.at < b.at ? 1 : -1));
     return all[0] ?? null;
@@ -495,9 +501,8 @@ async function neuesterSchnappschuss(cdp: Cdp): Promise<{ dir: string; origin: s
 }
 async function zaehleSchnappschuesse(cdp: Cdp): Promise<number> {
   return (await cdp.evaluate<{ n: number }>(`
-    const root = app.vault.configDir + ${q(SNAP_ROOT)};
-    if (!(await app.vault.adapter.exists(root))) return { n: 0 };
-    return { n: (await app.vault.adapter.list(root)).folders.length };
+    ${LAUF_ORDNER}
+    return { n: laeufe.length };
   `)).n;
 }
 
@@ -1113,7 +1118,7 @@ async function p18(c: Ctx): Promise<void> {
 /** Klartext-Schluessel (Altbestand vor der Migration) → kalter Start → Schluesselbund. Nur messbar mit `app.secretStorage`. */
 async function p15(c: Ctx): Promise<void> {
   const avail = await c.cdp.evaluate<{ ok: boolean; ver: string }>(`return { ok: typeof app.secretStorage?.getSecret === "function" && typeof app.secretStorage?.setSecret === "function", ver: (document.title.match(/Obsidian ([\\d.]+)/) || [])[1] || "?" };`);
-  if (!avail.ok) { skipped(pn("P15"), `app.secretStorage fehlt in dieser Obsidian-Version (${avail.ver}, noetig ab 1.11.4)`); return; }
+  if (!avail.ok) { skipped(pn("P15"), `app.secretStorage fehlt in dieser Obsidian-Version (${avail.ver}, noetig ab 1.11.4, Floor 1.15.1)`); return; }
   // Kalter Start mit Altbestand: ausschalten → data.json mit Klartext-apiKey schreiben → einschalten.
   const pre = await c.cdp.evaluate<{ ok: boolean; vorher: boolean }>(`
     const id = ${q(PLUGIN_ID)};
@@ -1772,37 +1777,63 @@ async function p42(c: Ctx): Promise<void> {
   }
 }
 
-/** Der Haken `installTabRefreshOnOpen` trägt nur, solange er installiert bleibt (Vertrag in `settings_walker.ts`, Welle 27): `hide()` baut ihn nicht ab, `onunload` über `dispose()`.
- *  Gemessen wird, wie oft der Tab sich beim Öffnen neu aufbaut (Zähler um `renderImperative`); die Gegenprobe ruft `dispose()` selbst und öffnet erneut, dann darf
- *  kein Neuaufbau mehr kommen — sonst zählte der Zähler nichts. Danach lädt der Punkt das Plugin neu, damit der Tab wieder einen Haken hat. */
+/** Floor 1.15.1: der Host zeichnet den Tab aus den Definitionen und laesst die Hatch-Zeilen bei jedem Zeigen neu laufen — ohne eigenen Haken. Gemessen: ein Lauf,
+ *  der bei geschlossenem Tab entsteht (hier im alten Ablageformat), steht beim naechsten Oeffnen in der Liste; entfernt, ist er beim uebernaechsten wieder weg
+ *  (Gegenprobe: eine stehengebliebene alte Zeichnung faende den Unterschied nicht). */
 async function p38(c: Ctx): Promise<void> {
-  const oeffnen = async (): Promise<number> => {
-    await schliesseEinstellungen(c.cdp);
-    await warteAufGeschlosseneSettings(c.port);
-    return c.cdp.evaluate<number>(`
-      const tab = app.setting.pluginTabs.find((t) => t.id === ${q(PLUGIN_ID)});
-      if (!tab) return -1;
-      if (!tab.__zaehler) { tab.__zaehler = { n: 0 }; const orig = tab.renderImperative.bind(tab); tab.renderImperative = (...a) => { tab.__zaehler.n++; return orig(...a); }; }
-      app.setting.open();
-      await new Promise((r) => setTimeout(r, 400));
-      app.setting.openTabById(${q(PLUGIN_ID)});
-      await new Promise((r) => setTimeout(r, 1000));
-      return tab.__zaehler.n;
-    `);
+  const ordner = `snapshots/2099-01-01T00-00-00`;
+  const basis = `app.vault.configDir + "/plugins/${PLUGIN_ID}/${ordner}"`;
+  const zeilen = async (): Promise<number> => {
+    let stelle: SettingsStelle | null = null;
+    try {
+      stelle = await openSettings(c.cdp, c.port);
+      await pollUntil<{ ok: boolean }>(stelle.cdp, `return document.querySelector(".sa-snapshots") ? { ok: true } : null;`, 5000, 250);
+      await sleep(700);
+      return (await stelle.cdp.evaluate<{ n: number }>(`return { n: document.querySelectorAll(".okit-vlist-row").length };`)).n;
+    } finally { closeSettings(c.cdp, stelle); await schliesseEinstellungen(c.cdp); await warteAufGeschlosseneSettings(c.port); }
   };
-  const n1 = await oeffnen();
-  const n2 = await oeffnen();
-  const n3 = await oeffnen();
-  if (n1 < 0) { unmeasured(pn("P38"), "Einstellungs-Tab des Plugins nicht gefunden (app.setting.pluginTabs)"); return; }
-  // Gegenprobe: den Haken abbauen (das tut onunload) und noch einmal öffnen.
-  await c.cdp.evaluate(`app.setting.pluginTabs.find((t) => t.id === ${q(PLUGIN_ID)}).dispose(); return true;`);
-  const n4 = await oeffnen();
-  await schliesseEinstellungen(c.cdp);
-  await c.cdp.evaluate(`await app.plugins.disablePlugin(${q(PLUGIN_ID)}); await app.plugins.enablePlugin(${q(PLUGIN_ID)}); await new Promise((r) => setTimeout(r, 800)); return true;`);
-  const jedesMal = n2 - n1 >= 1 && n3 - n2 >= 1 && n1 >= 1;
-  const gegenprobeOk = n4 === n3;
-  record(pn("P38"), jedesMal && gegenprobeOk,
-    `Neuaufbauten nach dem 1./2./3. Oeffnen: ${n1}/${n2}/${n3}, nach dispose() und erneutem Oeffnen ${n4} (Gegenprobe ${gegenprobeOk ? "wirkt: kein Neuaufbau" : "wirkt NICHT: der Zaehler zaehlt auch ohne Haken"})`);
+  const vorher = await zeilen();
+  await c.cdp.evaluate(`
+    const d = ${basis}; await app.vault.adapter.mkdir(d);
+    await app.vault.adapter.write(d + "/manifest.json", JSON.stringify({ version: 1, at: "2099-01-01T00:00:00.000Z", origin: "note:Alt.md", files: [{ path: app.vault.configDir + "/hotkeys.json", existed: false, afterHash: null }] }));
+    return true;
+  `);
+  let mit = -1;
+  try { mit = await zeilen(); } finally { await c.cdp.evaluate(`await app.vault.adapter.rmdir(${basis}, true); return true;`); }
+  const danach = await zeilen();
+  record(pn("P38"), mit === vorher + 1 && danach === vorher, `Zeilen vorher ${vorher}, mit dem inzwischen entstandenen (alten) Lauf ${mit}, nach dem Entfernen ${danach}`);
+}
+
+async function p47(c: Ctx): Promise<void> {
+  const apply = `${PLUGIN_ID}:apply-profile`;
+  const save = `${PLUGIN_ID}:save-suggestion-as-note`;
+  const verfuegbar = (id: string): Promise<boolean> => c.cdp.evaluate<boolean>(`const cmd = app.commands.commands[${q(id)}]; return !!cmd && cmd.checkCallback(true) === true;`);
+  await resetProbe(c.cdp);
+  const vorherText = await leseProbeText(c.cdp);
+  await c.cdp.evaluate(`const p = "ohne-profil.md"; const f = app.vault.getAbstractFileByPath(p) ?? await app.vault.create(p, "nur Text"); await app.workspace.getLeaf(false).openFile(f); await new Promise((r) => setTimeout(r, 400)); return true;`);
+  const ohne = await verfuegbar(apply);
+  await oeffneNotiz(c.cdp, "Profile demo");
+  const mit = await verfuegbar(apply);
+  await c.cdp.evaluate(`app.commands.executeCommandById(${q(apply)}); return true;`);
+  const dlg = await warteAufDialog([c.cdp]);
+  const titel = dlg?.info.title ?? "";
+  if (dlg) { await dialogKlick(dlg.cdp, "cancel"); await dialogWeg(dlg.cdp); }
+  const unveraendert = (await leseProbeText(c.cdp)) === vorherText;
+  const antwort = ["```settings-profile", JSON.stringify({ version: 1, plugins: { [PROBE_ID]: { maxRounds: 20 } } }), "```"].join("\n");
+  const saveOhne = await c.cdp.evaluate<boolean>(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; window.__saVerlauf = pl.chatState.history; pl.chatState.history = { entries: [], nextId: 1 }; return app.commands.commands[${q(save)}]?.checkCallback(true) === true;`);
+  await clearNotices(c.cdp);
+  await c.cdp.evaluate(`const pl = app.plugins.plugins[${q(PLUGIN_ID)}]; pl.chatState.history = { entries: [{ kind: "assistant", id: 1, text: ${q(antwort)}, reasoning: "", state: "done" }], nextId: 2 }; app.commands.executeCommandById(${q(save)}); return true;`);
+  const notiz = await warteAufNotice(c.cdp, "Settings profile");
+  const dateien = await c.cdp.evaluate<{ n: number; inhalt: boolean }>(`
+    const neu = app.vault.getMarkdownFiles().filter((f) => f.basename.startsWith("Settings profile "));
+    let inhalt = false;
+    for (const f of neu) { if ((await app.vault.read(f)).includes('"maxRounds": 20')) inhalt = true; await app.fileManager.trashFile(f); }
+    app.plugins.plugins[${q(PLUGIN_ID)}].chatState.history = window.__saVerlauf;
+    const alt = app.vault.getAbstractFileByPath("ohne-profil.md"); if (alt) await app.fileManager.trashFile(alt);
+    return { n: neu.length, inhalt };
+  `);
+  record(pn("P47"), !ohne && mit && titel !== "" && unveraendert && !saveOhne && notiz !== null && dateien.n >= 1 && dateien.inhalt,
+    `Apply ohne Block verfuegbar: ${String(ohne)}, in „Profile demo“: ${String(mit)}, Dialog „${titel || "FEHLT"}“, nach Abbrechen Datei unveraendert: ${String(unveraendert)} · Save ohne Vorschlag verfuegbar: ${String(saveOhne)}, Notice ${notiz === null ? "FEHLT" : "da"}, neue Profilnotizen ${dateien.n}, mit dem Wert: ${String(dateien.inhalt)}`);
 }
 
 interface DvLauf { block: string; inline: string; geladen: boolean; version: string; js: boolean; inlineJs: boolean; html: string }
@@ -2085,7 +2116,7 @@ async function main(): Promise<void> {
         [pn("P1"), p1], [pn("P2"), p2], [pn("P13"), p13], [pn("P7"), p7], [pn("P14"), p14],
         [pn("P3"), p3], [pn("P4"), p4], [pn("P5"), p5], [pn("P11"), p11], [pn("P6"), p6],
         [pn("P9"), p9], [pn("P10"), p10], [pn("P8"), p8p12], [pn("P15"), p15], [pn("P16"), p16], [pn("P17"), p17], [pn("P18"), p18], [pn("P19"), p19], [pn("P20"), p20], [pn("P21"), p21], [pn("P22"), p22], [pn("P23"), p23], [pn("P25"), p25], [pn("P26"), p26],
-        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46],
+        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47],
       ];
       // `--nur P41`: nur dieser Punkt (Mutationsprobe, Wiederholung); die übrigen zählen dann als „nichts gemessen“, die Bilanz ist keine Vollbilanz.
       const nur = args.value("nur");

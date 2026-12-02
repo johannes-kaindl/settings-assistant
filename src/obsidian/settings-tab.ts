@@ -5,7 +5,7 @@ import { tn } from "../i18n/plural";
 import { isValidRetentionValue, type SettingsAssistantSettings } from "../core/settings";
 import { listSnapshots } from "./snapshots";
 import { githubHelpUrls, helpSettingDefinition, HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../vendor/kit-obsidian/help-setting";
-import { installTabRefreshOnOpen, renderSettingDefinitions, settingBodyHost } from "../vendor/kit-obsidian/settings_walker";
+import { settingBodyHost } from "../vendor/kit-obsidian/setting-body-host";
 import type { LlmConnection } from "../vendor/kit-obsidian/llm-connection";
 import { buildVersionList } from "../vendor/kit-obsidian/version-list";
 import { chatArchiveSettingDefinitions } from "../vendor/kit-obsidian/chat-archive-settings";
@@ -23,20 +23,15 @@ export interface SettingsTabHost {
   saveSettings(): Promise<void>;
   /** Die Aufbewahrung der vergangenen Chats hat sich geändert: offene Chat-Fenster zeichnen den Verlauf-Knopf nach (0 = aus). */
   onChatKeepChanged?(): void;
-  /** Zurückholen (Dialog + Schreibweg); der Tab zeichnet danach die Liste neu. */
+  /** Zurückholen (Dialog + Schreibweg); der Tab zeichnet danach die Liste neu. Die Liste liest die Hatch-Zeile bei jedem Zeigen des Tabs neu. */
   restore(dir: string): Promise<unknown>;
 }
 
 const RETENTION_FIELDS: Array<keyof GfsPolicy> = ["today", "days", "weeks", "months"];
 
 export class SettingsAssistantSettingTab extends PluginSettingTab {
-  private cleanupPrevious: () => void = () => {};
-  private uninstallRefresh: () => void = () => {};
-
   constructor(app: App, private readonly plugin: Plugin, private readonly host: SettingsTabHost) {
     super(app, plugin);
-    // Die Schnappschuss-Liste soll beim Öffnen des Tabs aktuell sein.
-    this.uninstallRefresh = installTabRefreshOnOpen(this, () => this.renderImperative());
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
@@ -78,24 +73,11 @@ export class SettingsAssistantSettingTab extends PluginSettingTab {
     return defs as unknown as SettingDefinitionItem[];
   }
 
-  display(): void { this.renderImperative(); }
-
-  /** Der Haken, der das Öffnen zum Neuaufbau macht, trägt nur, solange er installiert bleibt (Vertrag in `settings_walker.ts`): `hide()` baut ihn nicht ab. */
   hide(): void { this.host.llm.hideSettings(); }
-
-  /** Baut den Haken ab; das Plugin ruft es in `onunload`. */
-  dispose(): void { this.uninstallRefresh(); this.uninstallRefresh = () => {}; }
 
   getControlValue(_key: string): undefined { return undefined; }
 
   setControlValue(_key: string, _value: unknown): void { /* Alle Zeilen zeichnen sich selbst (render-Hatches). */ }
-
-  private renderImperative(): void {
-    this.cleanupPrevious();
-    const { containerEl } = this;
-    containerEl.empty();
-    this.cleanupPrevious = renderSettingDefinitions(containerEl, this.getSettingDefinitions(), this, this.app);
-  }
 
   private renderRetention(setting: Setting, field: keyof GfsPolicy): void {
     setting.addText((tx) => {
@@ -127,7 +109,7 @@ export class SettingsAssistantSettingTab extends PluginSettingTab {
       mode: "action",   // Klick öffnet den Zurückholen-Dialog: kein aria-pressed an den Zeilen
       items: all.map((s) => ({
         label: new Date(s.manifest.at).toLocaleString(getLang()),
-        meta: `${s.manifest.origin} · ${tn("snap.files", s.manifest.files.length)}`,
+        meta: `${s.manifest.origin} · ${tn("snap.files", s.manifest.entries.length)}`,
       })),
       onSelect: (i) => {
         const dir = all[i]?.dir;

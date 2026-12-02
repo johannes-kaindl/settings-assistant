@@ -1,92 +1,73 @@
-// uebernommen aus obsidian-transmute/src/obsidian/snapshot-io.ts, 2026-10-03
-// Angepasst: Manifest mit `version`/`origin`/`existed`, Konfig-Dateien über `vault.adapter` (keine TFile),
-// fehlende Dateien sind `existed: false`, Rotation über GFS (Kit `rotation`), Ordnerkollision -2/-3.
+// Ein Schnappschuss je Lauf: Ablage, Liste, Altläufe und Ausdünnen kommen aus dem Kit (`run-snapshot`), das Zurückholen läuft über `core/apply-run`, weil je Datei
+// wählbar ist (Dialog) und Plugin-Konfigurationen nur bei abgeschaltetem Plugin geschrieben werden — beides kann `restoreRun` des Kits nicht.
 import type { App } from "obsidian";
 import type { ApplyPorts, RestoreItem, SnapshotHandle } from "../core/apply-run";
-import { snapshotDirName, type SnapshotFile, type SnapshotManifest } from "../core/snapshot";
 import { isValidPluginId } from "../core/profile";
 import { isSelfPluginId, isWritable, targetPath } from "../core/write-policy";
 import { OBSIDIAN_FILES, type ObsidianFile, type Target } from "../core/types";
-import { selectGfsRetention, type GfsPolicy } from "../vendor/kit/rotation";
-import { readConfig, removeConfig, writeConfig } from "./config-io";
-import { ensureDir } from "../vendor/kit/ensure-dir";
+import { listRuns, startRunSnapshot, type RunLegacy, type RunSnapshotIo } from "../vendor/kit-obsidian/run-snapshot";
+import type { RunManifest } from "../vendor/kit/run-manifest";
+import type { GfsPolicy } from "../vendor/kit/rotation";
+import { errorMessage } from "../vendor/kit/error-message";
 import { escapeRegExp } from "../vendor/kit/regexp-escape";
+import { readConfig, removeConfig, writeConfig } from "./config-io";
 import { disablePlugin, enablePlugin, isPluginEnabled } from "./plugin-host";
+
+const PLUGIN_ID = "settings-assistant";
+/** Läufe bis 0.14.0 liegen direkt unter `snapshots/<Zeit>/`; das Kit liest, holt zurück und dünnt sie dort mit den neuen (`snapshots/by-run/`) aus. */
+const LEGACY: RunLegacy = { format: "settings-assistant", dir: "snapshots" };
+/** Nach außen (Meldungen, `restore:`-Herkunft, API-Feld `snapshot`) heißt ein Lauf wie bisher nach seinem Ordner unterhalb von `snapshots/`: `by-run/<Stempel>`, alte `<Zeit>`.
+ *  Die Kit-Kennung ist derselbe Pfad mit diesem Vorsatz. */
+const RUN_PREFIX = "snapshots/";
 
 /** `configDir` statt hartkodiertem Ordnernamen — der Pfad ist konfigurierbar. */
 export function snapshotRoot(app: App): string {
-  return `${app.vault.configDir}/plugins/settings-assistant/snapshots`;
-}
-
-async function writeManifest(app: App, dir: string, manifest: SnapshotManifest): Promise<void> {
-  await app.vault.adapter.write(`${snapshotRoot(app)}/${dir}/manifest.json`, JSON.stringify(manifest, null, 2));
-}
-
-async function freeDirName(app: App, base: string): Promise<string> {
-  let name = base;
-  for (let n = 2; await app.vault.adapter.exists(`${snapshotRoot(app)}/${name}`); n++) name = `${base}-${n}`;
-  return name;
+  return `${app.vault.configDir}/plugins/${PLUGIN_ID}/snapshots`;
 }
 
 /**
- * Sichert die betroffenen Dateien und legt das Manifest an — VOR der ersten Änderung, mit `afterHash: null`.
- * Wirft, wenn gesichert nicht werden kann; dann wird nichts geschrieben.
+ * Sichert die betroffenen Dateien und legt das Manifest an — VOR der ersten Änderung.
+ * Wirft, wenn gesichert nicht werden kann; dann wird nichts geschrieben und kein Lauf bleibt liegen.
+ *
+ * `finish` des Kits hasht, was am Ende in der Datei steht. Hier zählt, was der Lauf hinterlassen hat (`left`, sonst der gesicherte Stand), damit eine fremde Änderung
+ * während des Laufs oder an einer übersprungenen Datei nie als Ergebnis des Laufs gilt und „Zurückholen“ nicht still darüberschreibt.
  */
-export async function beginSnapshot(app: App, paths: string[], origin: string): Promise<SnapshotHandle> {
-  const at = new Date().toISOString();
-  const dir = await freeDirName(app, snapshotDirName(at));
-  const root = `${snapshotRoot(app)}/${dir}`;
-  await ensureDir(app.vault.adapter, `${root}/files`);
-  const files: SnapshotFile[] = [];
-  for (const path of paths) {
-    const text = await readConfig(app, path);
-    if (text !== null) {
-      const target = `${root}/files/${path}`;
-      await ensureDir(app.vault.adapter, target.slice(0, target.lastIndexOf("/")));
-      await app.vault.adapter.write(target, text);
-    }
-    files.push({ path, existed: text !== null, afterHash: null });
+export async function beginSnapshot(app: App, paths: string[], origin: string, policy: GfsPolicy): Promise<SnapshotHandle> {
+  const left = new Map<string, string | null>();
+  let finishing = false;
+  const io: RunSnapshotIo = {
+    async read(path) {
+      if (finishing && left.has(path)) return left.get(path) ?? null;
+      const text = await readConfig(app, path);
+      left.set(path, text);
+      return text;
+    },
+    write: (path, text) => writeConfig(app, path, text),
+    remove: (path) => removeConfig(app, path),
+    rename: () => Promise.reject(new Error("settings snapshots never move a file")),
+  };
+  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, io, policy, origin });
+  try {
+    await run.capture(paths);
+  } catch (e) {
+    // Der Ordner mit dem leeren Manifest stünde sonst als Lauf mit 0 Dateien in der Liste und wäre „der letzte“.
+    await app.vault.adapter.rmdir(`${app.vault.configDir}/plugins/${PLUGIN_ID}/${run.id}`, true).catch(() => undefined);
+    throw new Error(errorMessage(e));
   }
-  const manifest: SnapshotManifest = { version: 1, at, origin, files };
-  await writeManifest(app, dir, manifest);
   return {
-    dir,
-    async finish(done: SnapshotFile[]): Promise<void> {
-      const byPath = new Map(done.map((f) => [f.path, f]));
-      // `existed` bleibt der Stand vor dem Lauf; nachgetragen wird nur der Hash.
-      manifest.files = manifest.files.map((f) => {
-        const d = byPath.get(f.path);
-        return d ? { ...f, afterHash: d.afterHash } : f;
-      });
-      await writeManifest(app, dir, manifest);
+    dir: run.id.slice(RUN_PREFIX.length),
+    async finish(done: ReadonlyMap<string, string | null>): Promise<void> {
+      for (const [path, text] of done) left.set(path, text);
+      finishing = true;
+      await run.finish();
     },
   };
 }
 
-async function readManifest(app: App, dir: string): Promise<SnapshotManifest | null> {
-  try {
-    const m = JSON.parse(await app.vault.adapter.read(`${snapshotRoot(app)}/${dir}/manifest.json`)) as SnapshotManifest;
-    const ok = !!m && m.version === 1 && typeof m.at === "string" && Array.isArray(m.files) &&
-      m.files.every((f) => typeof f === "object" && f !== null && typeof f.path === "string" &&
-        typeof f.existed === "boolean" && (f.afterHash === null || typeof f.afterHash === "string"));
-    return ok ? m : null;
-  } catch {
-    return null;
-  }
-}
-
-/** Neueste zuerst. Unlesbare Manifeste werden übersprungen, nie gelöscht. */
-export async function listSnapshots(app: App): Promise<Array<{ dir: string; manifest: SnapshotManifest }>> {
-  const root = snapshotRoot(app);
-  if (!(await app.vault.adapter.exists(root))) return [];
-  const listing = await app.vault.adapter.list(root);
-  const out: Array<{ dir: string; manifest: SnapshotManifest }> = [];
-  for (const folder of listing.folders) {
-    const dir = folder.slice(root.length + 1);
-    const manifest = await readManifest(app, dir);
-    if (manifest) out.push({ dir, manifest });
-  }
-  return out.sort((a, b) => (a.manifest.at < b.manifest.at ? 1 : a.manifest.at > b.manifest.at ? -1 : a.dir < b.dir ? 1 : -1));
+/** Neueste zuerst. Unlesbare Manifeste werden übersprungen, nie gelöscht. `dir` ist der Ordner unterhalb von `snapshots/`. */
+export async function listSnapshots(app: App): Promise<Array<{ dir: string; manifest: RunManifest }>> {
+  const { runs } = await listRuns(app, { pluginId: PLUGIN_ID, legacy: LEGACY });
+  return runs.map((r) => ({ dir: r.id.slice(RUN_PREFIX.length), manifest: r.manifest }));
 }
 
 /** Ziel für „Undo last apply“: der neueste Schnappschuss, der selbst keine Wiederherstellung ist (Liste ist neueste zuerst). */
@@ -102,31 +83,22 @@ function targetFromPath(configDir: string, path: string): Target | null {
 }
 
 export async function loadRestoreItems(app: App, dir: string): Promise<RestoreItem[]> {
-  const manifest = await readManifest(app, dir);
-  if (!manifest) return [];
+  const run = (await listSnapshots(app)).find((s) => s.dir === dir);
+  if (!run) return [];
   const items: RestoreItem[] = [];
-  for (const file of manifest.files) {
-    const target = targetFromPath(app.vault.configDir, file.path);
+  for (const entry of run.manifest.entries) {
+    const target = targetFromPath(app.vault.configDir, entry.path);
     // Das Manifest ist Dateiinhalt, also Eingabe: der Pfad muss exakt aus dem Target rückrechenbar sein.
-    if (!target || !isWritable(target) || targetPath(target, app.vault.configDir) !== file.path) continue;
-    const savedText = file.existed ? await app.vault.adapter.read(`${snapshotRoot(app)}/${dir}/files/${file.path}`) : null;
-    items.push({ target, file, savedText });
+    if (!target || !isWritable(target) || targetPath(target, app.vault.configDir) !== entry.path) continue;
+    // Verschobene Dateien schreibt dieses Plugin nie; ein Eintrag mit Vorstand, aber ohne gesicherte Datei hieße „löschen“.
+    if (entry.movedFrom !== undefined || (entry.existed && entry.saved === null)) continue;
+    const savedText = entry.saved === null ? null : await app.vault.adapter.read(`${snapshotRoot(app)}/${dir}/${entry.saved}`);
+    items.push({ target, entry, savedText });
   }
   return items;
 }
 
-/** Löscht, was die GFS-Auswahl nennt (nie `future`); nicht lesbare Manifeste sind nicht im Eingang und bleiben.
- *  `protect`: Schnappschüsse, die nie gelöscht werden — der im selben Lauf angelegte (sonst löscht 0/0/0/0 ihn sofort). */
-export async function pruneSnapshots(app: App, now: number, policy: GfsPolicy, protect: readonly string[] = []): Promise<string[]> {
-  const all = await listSnapshots(app);
-  const entries = all.map((s) => ({ name: s.dir, time: Date.parse(s.manifest.at) })).filter((e) => Number.isFinite(e.time));
-  const drop = selectGfsRetention(entries, now, { policy }).drop.filter((name) => !protect.includes(name));
-  const root = snapshotRoot(app);
-  for (const name of drop) await app.vault.adapter.rmdir(`${root}/${name}`, true);
-  return drop;
-}
-
-export function makePorts(app: App): ApplyPorts {
+export function makePorts(app: App, policy: GfsPolicy): ApplyPorts {
   // hotkeys.json wird wie jede andere Datei geschrieben: gemessen (Task 1) wirkt sie über vault.adapter ohne Neustart.
   return {
     read: (path) => readConfig(app, path),
@@ -135,6 +107,6 @@ export function makePorts(app: App): ApplyPorts {
     isEnabled: (id) => isPluginEnabled(app, id),
     disable: (id) => disablePlugin(app, id),
     enable: (id) => enablePlugin(app, id),
-    beginSnapshot: (paths, origin) => beginSnapshot(app, paths, origin),
+    beginSnapshot: (paths, origin) => beginSnapshot(app, paths, origin, policy),
   };
 }

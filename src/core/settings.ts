@@ -1,7 +1,8 @@
-import { fillMissingRowModels, type EndpointConfig } from "../vendor/kit/endpoint_config";
+import type { EndpointConfig } from "../vendor/kit/endpoint_config";
 import type { EndpointChoice } from "../vendor/kit/endpoint-source";
 import { DEFAULT_GFS_POLICY, type GfsPolicy } from "../vendor/kit/rotation";
-import { DEFAULT_REQUEST_SETTINGS, sanitizeRequestSettings, type RequestSettings } from "../vendor/kit/sampling-profiles";
+import { loadLlmSettings } from "../vendor/kit/llm-settings";
+import { DEFAULT_REQUEST_SETTINGS, type RequestSettings } from "../vendor/kit/sampling-profiles";
 import { mergeSettings } from "../vendor/kit/settings";
 import { isPlainObject as isObj } from "../vendor/kit/settings_schema";
 
@@ -37,43 +38,21 @@ function loadRetention(raw: unknown): GfsPolicy {
   return { today: pick("today"), days: pick("days"), weeks: pick("weeks"), months: pick("months") };
 }
 
-function loadEndpoints(raw: unknown): EndpointConfig[] {
-  if (!Array.isArray(raw)) return [];
-  const out: EndpointConfig[] = [];
-  for (const e of raw as unknown[]) {
-    if (!isObj(e) || typeof e["url"] !== "string" || e["url"].trim() === "") continue;
-    out.push({
-      url: e["url"],
-      ...(typeof e["apiKey"] === "string" ? { apiKey: e["apiKey"] } : {}),
-      ...(typeof e["id"] === "string" ? { id: e["id"] } : {}),
-      ...(typeof e["secretId"] === "string" ? { secretId: e["secretId"] } : {}),
-      ...(typeof e["model"] === "string" ? { model: e["model"] } : {}),
-    });
-  }
-  return out;
-}
-
-function loadChoice(raw: unknown): EndpointChoice {
-  const r = isObj(raw) ? raw : {};
-  return {
-    ...(typeof r["endpointId"] === "string" && r["endpointId"] !== "" ? { endpointId: r["endpointId"] } : {}),
-    ...(typeof r["model"] === "string" && r["model"] !== "" ? { model: r["model"] } : {}),
-  };
-}
-
-/** Werte prüfen, nicht durchreichen; unbekannte Felder bleiben erhalten (Spec § 12).
- *  Migration: Das frühere globale Modell `localModel` wandert einmalig in die Endpunkt-Zeilen ohne eigenes Modell
- *  (`fillMissingRowModels`, Reihenfolge laut dessen TSDoc: Zeilen laden → füllen → Altschlüssel entfernen). Der
- *  Altschlüssel muss aus dem Ergebnis verschwinden — `...merged` trägt ihn sonst bei jedem Start wieder mit, und
- *  die Migration füllte eine bewusst geleerte Zeile erneut auf. Gespeichert wird in `main.ts`, wenn er dastand. */
-export function loadSettings(raw: unknown): SettingsAssistantSettings {
+/** Werte prüfen, nicht durchreichen; unbekannte Felder bleiben erhalten (Spec § 12). Endpunkt-Zeilen, Wahl und Anfrage-Block liest der
+ *  Kit-Baustein `llm-settings`; was er verwirft, steht in `dropped` und wird in `main.ts` gemeldet (CORE-DATA-01).
+ *  Migration: das frühere globale Modell `localModel` wandert einmalig in die Endpunkt-Zeilen ohne eigenes Modell. Der Altschlüssel muss
+ *  aus dem Ergebnis verschwinden — `...merged` trägt ihn sonst bei jedem Start wieder mit, und die Migration füllte eine bewusst geleerte
+ *  Zeile erneut auf. Gespeichert wird in `main.ts`, wenn er dastand. */
+export function loadSettingsChecked(raw: unknown): { settings: SettingsAssistantSettings; dropped: string[] } {
   const merged = mergeSettings(DEFAULT_SETTINGS, raw) as SettingsAssistantSettings & Record<string, unknown>;
-  const { localModel: legacyModel, ...rest } = merged;
+  const { localModel: _legacyModel, ...rest } = merged;
+  const { llm, dropped } = loadLlmSettings(raw, { choice: "endpointChoice", legacyModel: "localModel" }, { defaultEndpoints: [] });
   return {
-    ...rest,
-    retention: loadRetention(merged.retention),
-    endpoints: fillMissingRowModels(loadEndpoints(merged.endpoints), legacyModel),
-    endpointChoice: loadChoice(merged.endpointChoice),
-    request: sanitizeRequestSettings(merged.request).settings,
+    settings: { ...rest, retention: loadRetention(merged.retention), endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request },
+    dropped,
   };
+}
+
+export function loadSettings(raw: unknown): SettingsAssistantSettings {
+  return loadSettingsChecked(raw).settings;
 }

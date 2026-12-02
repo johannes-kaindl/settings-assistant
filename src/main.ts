@@ -1,6 +1,7 @@
-import { Component, MarkdownRenderer, Notice, Plugin, normalizePath, type WorkspaceLeaf } from "obsidian";
+import { Component, MarkdownRenderer, MarkdownView, Notice, Plugin, normalizePath, type WorkspaceLeaf } from "obsidian";
 import "./i18n/strings";
 import { getLang, t } from "./vendor/kit/i18n";
+import { tn } from "./i18n/plural";
 import { thinkingLevelTexts, thinkingOffTexts } from "./vendor/kit-obsidian/thinking-control";
 import { openChatLeaf } from "./vendor/kit-obsidian/chat-leaf";
 import { createChatArchive, type ChatArchive } from "./vendor/kit/chat-archive-store";
@@ -10,7 +11,7 @@ import { onLevelFor, thinkingFor, withThinkingLevel, type RequestSettings, type 
 import { createLlmConnection, type LlmConnection } from "./vendor/kit-obsidian/llm-connection";
 import { onEndpointManagerChanged } from "./vendor/kit-obsidian/endpoint-source";
 import { createNote } from "./vendor/kit-obsidian/create-note";
-import { loadSettings, type SettingsAssistantSettings } from "./core/settings";
+import { loadSettings, loadSettingsChecked, type SettingsAssistantSettings } from "./core/settings";
 import { applyLlmPatch, toLlmSettings } from "./core/llm-settings";
 import { ApplyService } from "./obsidian/apply-service";
 import { createSettingsAssistantApi, type SettingsAssistantApi } from "./obsidian/api";
@@ -24,6 +25,9 @@ import { readConfig } from "./obsidian/config-io";
 import { openExportState } from "./obsidian/export-state";
 import { installedPlugins } from "./obsidian/plugin-host";
 import { targetPath } from "./core/write-policy";
+import { latestSuggestion, profileAt } from "./core/chat-context";
+import { profileNoteName, redactedProfileNote } from "./core/profile-note";
+import type { SettingsProfile } from "./core/types";
 import { errorMessage } from "./vendor/kit/error-message";
 
 export default class SettingsAssistantPlugin extends Plugin {
@@ -44,7 +48,12 @@ export default class SettingsAssistantPlugin extends Plugin {
   async onload(): Promise<void> {
     initPluginLanguage();
     const raw: unknown = await this.loadData();
-    this.settings = loadSettings(raw);
+    const loaded = loadSettingsChecked(raw);
+    this.settings = loaded.settings;
+    if (loaded.dropped.length > 0) {
+      new Notice(tn("load.dropped", loaded.dropped.length));
+      console.warn("settings-assistant: stored settings dropped", loaded.dropped);
+    }
     // `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein.
     this.settings.chatKeep = typeof this.settings.chatKeep === "number" ? clampChatKeep(this.settings.chatKeep) : 0;
     if (typeof this.settings.chatFolder !== "string") this.settings.chatFolder = "";
@@ -165,6 +174,30 @@ export default class SettingsAssistantPlugin extends Plugin {
       name: t("cmd.exportState"),
       callback: () => { openExportState({ app: this.app, save: (name, text) => this.saveProfileNote(name, text), now: () => new Date() }); },
     });
+    // Die beiden Knöpfe mit Wirkung nach außen (Profilblock, Chat-Vorschlag) haben auch einen Befehl (UI-STANDARD, Befehle 3).
+    this.addCommand({
+      id: "apply-profile",
+      name: t("cmd.apply"),
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        if (view === null || view.file === null) return false;
+        const profile = profileAt(view.getViewData(), view.getMode() === "source" ? view.editor.getCursor().line : null);
+        if (profile === null) return false;
+        const origin = `note:${view.file.path}`;
+        if (!checking) void this.applyService.applyInteractive(profile, origin).catch((e: unknown) => { new Notice(t("apply.failed", errorMessage(e))); });
+        return true;
+      },
+    });
+    this.addCommand({
+      id: "save-suggestion-as-note",
+      name: t("cmd.saveSuggestion"),
+      checkCallback: (checking) => {
+        const profile = latestSuggestion(this.chatState.history);
+        if (profile === null) return false;
+        if (!checking) void this.saveSuggestion(profile);
+        return true;
+      },
+    });
     this.addRibbonIcon("sliders-horizontal", t("cmd.chat"), () => { void this.openChat(); });
 
     void this.llm.resolve().catch(() => undefined);
@@ -202,9 +235,18 @@ export default class SettingsAssistantPlugin extends Plugin {
     return r.path;
   }
 
+  private async saveSuggestion(profile: SettingsProfile): Promise<void> {
+    try {
+      const note = redactedProfileNote(profile);
+      const path = await this.saveProfileNote(profileNoteName(new Date()), note.text);
+      new Notice([t("chat.saved", path), ...(note.redacted.length > 0 ? [t("chat.saveRedacted", note.redacted.join(", "))] : [])].join("\n"));
+    } catch (e) {
+      new Notice(t("chat.saveFailed", errorMessage(e)));
+    }
+  }
+
   onunload(): void {
     this.unsubscribeManager();
-    this.settingTab?.dispose();
   }
 
   async saveSettings(): Promise<void> { await this.saveData(this.settings); }

@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.115.0"
+      "ref": "0.116.0"
     },
     "code-kit": {
-      "ref": "0.96.0"
+      "ref": "0.97.0"
     }
   },
   "targets": [
@@ -70,7 +70,9 @@
         "num",
         "is-record",
         "regexp-escape",
-        "fnv1a"
+        "fnv1a",
+        "run-manifest",
+        "bytes-equal"
       ]
     },
     {
@@ -83,7 +85,8 @@
         "plugin-id",
         "override-guard",
         "tool-provider",
-        "filename-sanitizer-source"
+        "filename-sanitizer-source",
+        "llm-settings"
       ],
       "rewrite": [
         [
@@ -151,7 +154,10 @@
         "safe-file-name",
         "path-reservation",
         "plugin-language",
-        "plugin-settings"
+        "plugin-settings",
+        "sidebar-view",
+        "run-snapshot",
+        "file-snapshot"
       ],
       "rewrite": [
         [

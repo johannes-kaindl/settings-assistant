@@ -1,12 +1,15 @@
 // src/core/apply-run.ts
 import { applyRows } from "./patch";
 import { parseTarget, type CheckRow } from "./reconcile";
-import { hashText, restoreDecision, type SnapshotFile } from "./snapshot";
 import { deepEqual, getAt, sameTarget, type Json, type Target } from "./types";
 import { isWritable, targetPath } from "./write-policy";
 import { errorMessage } from "../vendor/kit/error-message";
+import { planRunRestore, type RunEntry } from "../vendor/kit/run-manifest";
 
-export interface SnapshotHandle { dir: string; finish(files: SnapshotFile[]): Promise<void> }
+/** `dir`: Ordner des Laufs unterhalb von `<configDir>/plugins/settings-assistant/snapshots/`.
+ *  `finish(left)`: was der Lauf in jeder Datei hinterlassen hat (`null`: sie fehlt). Eine nicht genannte Datei gilt als unverändert gegenüber dem gesicherten Stand —
+ *  ändert sie jemand anderes während des Laufs, ist das beim Zurückholen „changed“, nie das Ergebnis des Laufs. */
+export interface SnapshotHandle { dir: string; finish(left: ReadonlyMap<string, string | null>): Promise<void> }
 export interface ApplyPorts {
   read(path: string): Promise<string | null>;
   write(path: string, text: string): Promise<void>;
@@ -45,15 +48,13 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
   const groups = groupByTarget(selected);
   const paths = groups.map((g) => targetPath(g.target, opts.configDir));
   const results: RowResult[] = [];
-  const existedBefore = new Map<string, boolean>();
-  for (const p of paths) existedBefore.set(p, (await ports.read(p)) !== null);
 
   let handle: SnapshotHandle;
   try { handle = await ports.beginSnapshot(paths, opts.origin); } catch (e) {
     return { origin: opts.origin, snapshotDir: null, results: [...selected.map((row): RowResult => ({ row, outcome: "error", error: `snapshot: ${errorMessage(e)}` })), ...blocked.map((row): RowResult => ({ row, outcome: "skipped" }))], stopped: true };
   }
 
-  const finished: SnapshotFile[] = [];
+  const left = new Map<string, string | null>();
   let stopped = false;
   for (const [i, g] of groups.entries()) {
     const path = paths[i];
@@ -71,7 +72,7 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
       });
       if (written === null) { for (const row of g.items) results.push({ row, outcome: "changed-meanwhile" }); continue; }
       const after = await ports.read(path);
-      finished.push({ path, existed: existedBefore.get(path) ?? false, afterHash: after === null ? null : hashText(after) });
+      left.set(path, after);
       const back = parseTarget(after);
       for (const row of g.items) {
         const actual = back.ok ? getAt(back.content, row.path) : undefined;
@@ -80,18 +81,30 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
       }
     } catch (e) {
       for (const row of g.items) results.push({ row, outcome: "error", error: errorMessage(e) });
-      let afterHash: string | null = null;
-      try { const after = await ports.read(path); afterHash = after === null ? null : hashText(after); } catch { afterHash = null; }
-      finished.push({ path, existed: existedBefore.get(path) ?? false, afterHash });
+      // Nicht lesbar: der gesicherte Stand gilt, die Datei erscheint beim Zurückholen als „changed“.
+      try { left.set(path, await ports.read(path)); } catch { /* bleibt ungenannt */ }
       stopped = true;
     }
   }
-  await handle.finish(finished);
+  await handle.finish(left);
   for (const row of blocked) results.push({ row, outcome: "skipped" });
   return { origin: opts.origin, snapshotDir: handle.dir, results, stopped };
 }
 
-export interface RestoreItem { target: Target; file: SnapshotFile; savedText: string | null }
+export interface RestoreItem { target: Target; entry: RunEntry; savedText: string | null }
+export type RestoreState = "restore" | "changed" | "unverified" | "done";
+
+/** Was beim Zurückholen mit der Datei los ist (Kit `planRunRestore`): `done` — sie ist schon wie vor dem Lauf; `gone`, `taken` und `missing` zählen als `changed`. */
+export function restoreState(item: RestoreItem, current: string | null): RestoreState {
+  const { entry, savedText } = item;
+  const [step] = planRunRestore(
+    { version: 2, at: "1970-01-01T00:00:00.000Z", origin: "", entries: [entry] },
+    { [entry.path]: current },
+    entry.saved !== null && savedText !== null ? { [entry.saved]: savedText } : {},
+  );
+  const decision = step?.decision;
+  return decision === "restore" || decision === "unverified" || decision === "done" ? decision : "changed";
+}
 /** `skipped`: nach einem Fehler nicht mehr angefasst (der Lauf stoppt, kein automatisches Zurückrollen). */
 export interface RestoreResult { path: string; outcome: "restored" | "changed-since" | "unverified" | "error" | "skipped"; error?: string }
 
@@ -100,33 +113,32 @@ export async function runRestore(items: readonly RestoreItem[], force: ReadonlyS
   const results: RestoreResult[] = [];
   const todo: RestoreItem[] = [];
   for (const it of items) {
-    const decision = restoreDecision(it.file, await ports.read(it.file.path));
-    if (decision === "restore" || force.has(it.file.path)) todo.push(it);
-    else results.push({ path: it.file.path, outcome: decision === "changed" ? "changed-since" : "unverified" });
+    const state = restoreState(it, await ports.read(it.entry.path));
+    if (state === "done") results.push({ path: it.entry.path, outcome: "restored" });
+    else if (state === "restore" || force.has(it.entry.path)) todo.push(it);
+    else results.push({ path: it.entry.path, outcome: state === "changed" ? "changed-since" : "unverified" });
   }
   if (todo.length === 0) return { snapshotDir: null, results };
   let handle: SnapshotHandle;
-  try { handle = await ports.beginSnapshot(todo.map((t) => t.file.path), opts.origin); } catch (e) {
-    return { snapshotDir: null, results: [...results, ...todo.map((t) => ({ path: t.file.path, outcome: "error" as const, error: `snapshot: ${errorMessage(e)}` }))] };
+  try { handle = await ports.beginSnapshot(todo.map((t) => t.entry.path), opts.origin); } catch (e) {
+    return { snapshotDir: null, results: [...results, ...todo.map((t) => ({ path: t.entry.path, outcome: "error" as const, error: `snapshot: ${errorMessage(e)}` }))] };
   }
-  const finished: SnapshotFile[] = [];
+  const left = new Map<string, string | null>();
   for (const [i, it] of todo.entries()) {
     try {
-      const existed = (await ports.read(it.file.path)) !== null;
       await withCycle(it.target, ports, async () => {
-        if (it.savedText === null) await ports.remove(it.file.path);
-        else await ports.write(it.file.path, it.savedText);
+        if (it.savedText === null) await ports.remove(it.entry.path);
+        else await ports.write(it.entry.path, it.savedText);
       });
-      const after = await ports.read(it.file.path);
-      finished.push({ path: it.file.path, existed, afterHash: after === null ? null : hashText(after) });
-      results.push({ path: it.file.path, outcome: "restored" });
+      left.set(it.entry.path, await ports.read(it.entry.path));
+      results.push({ path: it.entry.path, outcome: "restored" });
     } catch (e) {
-      results.push({ path: it.file.path, outcome: "error", error: errorMessage(e) });
+      results.push({ path: it.entry.path, outcome: "error", error: errorMessage(e) });
       // Die übrigen Dateien erscheinen im Bericht, statt stillschweigend zu fehlen.
-      for (const rest of todo.slice(i + 1)) results.push({ path: rest.file.path, outcome: "skipped" });
+      for (const rest of todo.slice(i + 1)) results.push({ path: rest.entry.path, outcome: "skipped" });
       break;
     }
   }
-  await handle.finish(finished);
+  await handle.finish(left);
   return { snapshotDir: handle.dir, results };
 }

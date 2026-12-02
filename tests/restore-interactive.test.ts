@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import "../src/i18n/strings";
 import { Notice } from "./vendor/kit/obsidian-mock";
-import { hashText } from "../src/core/snapshot";
+import { runTextHash } from "../src/vendor/kit/run-manifest";
 import type { ApplyPorts, RestoreItem } from "../src/core/apply-run";
 import { DEFAULT_GFS_POLICY } from "../src/vendor/kit/rotation";
 
-const prune = vi.fn(async () => [] as string[]);
 const load = vi.fn(async (_app: unknown, _dir: string): Promise<RestoreItem[]> => []);
 vi.mock("../src/obsidian/snapshots", async (orig) => ({
   ...(await orig<typeof import("../src/obsidian/snapshots")>()),
-  pruneSnapshots: (...a: unknown[]) => (prune as (...x: unknown[]) => Promise<string[]>)(...a),
   loadRestoreItems: (a: unknown, d: string) => load(a, d),
 }));
 
@@ -18,7 +16,7 @@ import { ApplyService, type RestoreRow } from "../src/obsidian/apply-service";
 const A = ".cfg/hotkeys.json";
 const B = ".cfg/plugins/p/data.json";
 const item = (path: string, target: RestoreItem["target"], afterText: string | null, savedText: string | null): RestoreItem => ({
-  target, savedText, file: { path, existed: savedText !== null, afterHash: afterText === null ? null : hashText(afterText) },
+  target, savedText, entry: { path, existed: savedText !== null, saved: savedText === null ? null : `files/${path}`, afterHash: afterText === null ? null : runTextHash(afterText) },
 });
 const itemA = item(A, { kind: "obsidian", file: "hotkeys" }, "[1]", "[0]");
 const itemB = item(B, { kind: "plugin", id: "p" }, '{"a":2}', '{"a":1}');
@@ -36,11 +34,11 @@ function setup(files: Record<string, string>) {
 }
 const app = { vault: { configDir: ".cfg" } } as never;
 const settings = () => ({ retention: DEFAULT_GFS_POLICY });
-beforeEach(() => { prune.mockClear(); load.mockReset(); Notice.instances.length = 0; });
+beforeEach(() => { load.mockReset(); Notice.instances.length = 0; });
 
 describe("ApplyService.restoreInteractive", () => {
   it("Dialogzeilen: unveränderte Datei angehakt, geänderte und ungeprüfte nicht", async () => {
-    load.mockResolvedValue([itemA, itemB, item(".cfg/appearance.json", { kind: "obsidian", file: "appearance" }, null, "{}")]);
+    load.mockResolvedValue([itemA, itemB, item(".cfg/appearance.json", { kind: "obsidian", file: "appearance" }, null, "[]")]);
     const { ports } = setup({ [A]: "[1]", [B]: '{"a":99}', ".cfg/appearance.json": "{}" });
     const confirmRestore = vi.fn(async (_rows: RestoreRow[]) => null);
     await new ApplyService(app, settings, { ports, confirmRestore }).restoreInteractive("d");
@@ -68,7 +66,6 @@ describe("ApplyService.restoreInteractive", () => {
     const svc = new ApplyService(app, settings, { ports, confirmRestore: async () => null });
     expect(await svc.restoreInteractive("d")).toEqual({ cancelled: true });
     expect(writes).toEqual([]);
-    expect(prune).not.toHaveBeenCalled();
     expect(svc.busy).toBe(false);
   });
 
@@ -85,7 +82,7 @@ describe("ApplyService.restoreInteractive", () => {
     expect(svc.busy).toBe(false);
   });
 
-  it("geänderte Datei bleibt ohne force, die unveränderte wird zurückgeholt; Bericht und Prune", async () => {
+  it("geänderte Datei bleibt ohne force, die unveränderte wird zurückgeholt; Bericht", async () => {
     load.mockResolvedValue([itemA, itemB]);
     const files: Record<string, string> = { [A]: "[1]", [B]: '{"a":99}' };
     const { ports, writes } = setup(files);
@@ -95,8 +92,6 @@ describe("ApplyService.restoreInteractive", () => {
     expect(files[A]).toBe("[0]");
     expect(files[B]).toBe('{"a":99}');
     expect("results" in report && report.results.map((r) => r.outcome)).toEqual(["changed-since", "restored"]);
-    expect(prune).toHaveBeenCalledTimes(1);
-    expect((prune.mock.calls[0] as unknown[])[3]).toEqual(["safety"]); // M3
     expect(Notice.instances[0]?.message).toContain("restore:2026-10-03T10-00-00");
     expect(Notice.instances[0]?.message).toContain("changed since");
   });
@@ -117,6 +112,18 @@ describe("ApplyService.restoreInteractive", () => {
     const svc = new ApplyService(app, settings, { ports, confirmRestore: async () => new Set<string>() });
     expect(await svc.restoreInteractive("d")).toEqual({ cancelled: true });
     expect(writes).toEqual([]);
+  });
+
+  it("eine Datei, die schon wie vor dem Lauf ist, steht nicht im Dialog; ist alles so, gibt es nur die Notice", async () => {
+    load.mockResolvedValue([itemA, itemB]);
+    const confirmRestore = vi.fn(async (_rows: RestoreRow[]) => null);
+    await new ApplyService(app, settings, { ports: setup({ [A]: "[0]", [B]: '{"a":2}' }).ports, confirmRestore }).restoreInteractive("d");
+    expect(confirmRestore.mock.calls[0]?.[0].map((r) => r.path)).toEqual([B]);
+    confirmRestore.mockClear();
+    Notice.instances.length = 0;
+    expect(await new ApplyService(app, settings, { ports: setup({ [A]: "[0]", [B]: '{"a":1}' }).ports, confirmRestore }).restoreInteractive("d")).toEqual({ cancelled: true });
+    expect(confirmRestore).not.toHaveBeenCalled();
+    expect(Notice.instances[0]?.message).toBe("Nothing to restore from this snapshot.");
   });
 
   it("leerer Schnappschuss: Notice, kein Dialog", async () => {

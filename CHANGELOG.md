@@ -4,6 +4,16 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Commands **Apply profile in this note…** (the profile block under the cursor, else the first one) and **Save latest suggestion as profile note**, for the two buttons that write.
+
+### Changed
+- **Obsidian 1.15.1 or newer is required.** The settings page is built only from Obsidian's declarative settings definitions.
+- Snapshots are saved and pruned by the shared library now, under `snapshots/by-run/`. Snapshots written by earlier versions stay in the list and can still be restored; the retention settings apply to both.
+- The restore dialog lists only files that differ from their state before the apply. If none does, it says that there is nothing to restore.
+- Stored settings that cannot be read (for example an endpoint row with a field of the wrong type) are left out as before, but a notice now says how many.
+- Shared library updated (obsidian-kit 0.116.0, code-kit 0.97.0).
+
 ## [0.14.0] — 2026-12-01
 
 ### Fixed

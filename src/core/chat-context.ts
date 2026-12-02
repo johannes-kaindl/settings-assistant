@@ -1,7 +1,8 @@
 import { parseProfile, type ParseResult } from "./profile";
 import { findProfileFences } from "./profile-fence";
-import { redactValues } from "./redact-values";
-import type { Json } from "./types";
+import type { ChatHistory } from "../vendor/kit/chat-history";
+import { redactFields, SECRET_REDACT_RULES } from "../vendor/kit/redact";
+import type { Json, SettingsProfile } from "./types";
 
 export interface PluginInfo { id: string; name: string }
 export interface BuiltContext { system: string; context: string; redacted: string[]; unreadable: string[] }
@@ -36,7 +37,7 @@ export function buildContext(input: { installed: readonly PluginInfo[]; selected
     if (s.text === null) { parts.push("(no settings file yet)"); continue; }
     let parsed: Json;
     try { parsed = JSON.parse(s.text) as Json; } catch { unreadable.push(s.id); parts.push("(settings file is not valid JSON)"); continue; }
-    const r = redactValues(parsed);
+    const r = redactFields(parsed, { text: SECRET_REDACT_RULES });
     for (const p of r.redacted) redacted.push(`plugins.${s.id}.${p}`);
     parts.push(`${FENCE}json`, JSON.stringify(r.value, null, 2), FENCE);
   }
@@ -46,4 +47,23 @@ export function buildContext(input: { installed: readonly PluginInfo[]; selected
 /** Nur geschlossene Blöcke: ein abgebrochener Stream liefert keinen halben Vorschlag (Erkennung: `profile-fence.ts`). */
 export function extractProfileBlocks(answer: string): Array<{ raw: string; result: ParseResult }> {
   return findProfileFences(answer).filter((f) => f.closed).map((f) => ({ raw: f.body.trim(), result: parseProfile(f.body.trim()) }));
+}
+
+/** Das Profil für „Apply profile in this note…“: der gültige Block, in dem die Zeile steht, sonst der erste; ohne Cursor (`null`, Lesemodus) der erste. */
+export function profileAt(noteText: string, line: number | null): SettingsProfile | null {
+  const valid = findProfileFences(noteText).filter((f) => f.closed).flatMap((f) => {
+    const r = parseProfile(f.body.trim());
+    return r.ok ? [{ start: f.start, end: f.end, profile: r.profile }] : [];
+  });
+  return (valid.find((b) => line !== null && line >= b.start && line < b.end) ?? valid[0])?.profile ?? null;
+}
+
+/** Der jüngste gültige Vorschlag des Chats: letzter Block der letzten fertigen Antwort, die einen trägt (laufende und gescheiterte zählen nicht, wie unter der Antwort selbst). */
+export function latestSuggestion(history: ChatHistory): SettingsProfile | null {
+  for (let i = history.entries.length - 1; i >= 0; i--) {
+    const e = history.entries[i];
+    if (e?.kind !== "assistant" || e.state !== "done") continue;
+    for (const b of extractProfileBlocks(e.text).reverse()) if (b.result.ok) return b.result.profile;
+  }
+  return null;
 }

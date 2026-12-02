@@ -1,6 +1,5 @@
-// tests/redact-values.test.ts
+// Die Schwärzung selbst gehört dem Kit (`redactFields` mit Text-Regeln); hier steht, dass jeder Weg aus dem Plugin sie benutzt.
 import { describe, expect, it } from "vitest";
-import { redactValues } from "../src/core/redact-values";
 import { buildContext } from "../src/core/chat-context";
 import { redactedProfileJson } from "../src/core/profile-note";
 import type { SettingsProfile } from "../src/core/types";
@@ -8,21 +7,6 @@ import type { SettingsProfile } from "../src/core/types";
 // Ein Geheimnis in einem Feld, dessen NAME nicht geheim klingt (Beschreibung, Notiz, Vorlage): nur das Muster findet es.
 const LEAKS = { note: "key_sk-proj-abc123def456ghi789", other: "my_AKIAABCDEFGHIJKLMNOP x_Bearer abcdef0123456789", nested: { list: ["ok", "sk-ant-abcdefghijklmnop"] } };
 const SECRETS = ["abc123def456ghi789", "ABCDEFGHIJKLMNOP", "abcdef0123456789", "abcdefghijklmnop"];
-
-describe("redactValues", () => {
-  it("schwärzt Muster-Geheimnisse in Feldern mit unverfänglichem Namen und meldet den Pfad", () => {
-    const r = redactValues(LEAKS);
-    const all = JSON.stringify(r.value);
-    for (const s of SECRETS) expect(all).not.toContain(s);
-    expect(r.redacted.sort()).toEqual(["nested.list.1", "note", "other"]);
-  });
-
-  it("bewahrt Feldnamen-Schwärzung und gewöhnliche Texte", () => {
-    const r = redactValues({ apiKey: "geheim", name: "task-abc123def456ghi789", n: 3 });
-    expect(r.value).toEqual({ apiKey: "🔒", name: "task-abc123def456ghi789", n: 3 });
-    expect(r.redacted).toEqual(["apiKey"]);
-  });
-});
 
 describe("Wege zum Modell und in die Notiz", () => {
   it("buildContext schickt kein Muster-Geheimnis an das Modell", () => {

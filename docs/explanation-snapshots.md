@@ -4,13 +4,13 @@ A write to a settings file is hard to see and easy to regret. So before the plug
 
 ## What is saved
 
-Before each apply, the files that the ticked rows touch are copied to `<configDir>/plugins/settings-assistant/snapshots/<time>/files/`, with a `manifest.json` next to them. The folder is named after the time of the apply, for example `2026-10-03T16-25-00`; if that name is taken, a suffix is added.
+Before each apply, the files that the ticked rows touch are copied to `<configDir>/plugins/settings-assistant/snapshots/by-run/<time>/files/`, with a `manifest.json` next to them. The folder is named after the time of the apply in UTC with milliseconds; if that name is taken, the next free millisecond is used. Snapshots written by version 0.14.0 and earlier lie directly under `snapshots/<time>/`; they stay in the list, can be restored and are pruned together with the new ones.
 
 The manifest holds:
 
 - `at` — the time of the apply.
 - `origin` — where the profile came from: `note:<path>` for a profile note, `chat:<time>/<model>` for the chat, `api:<caller>` for another plugin, `restore:<folder>` for a restore.
-- `files` — for each file its path, whether it existed before (an apply may create a `data.json`; taking that back then means deleting it) and a checksum of what the apply wrote.
+- `entries` — for each file its path, where its copy lies, whether it existed before (an apply may create a `data.json`; taking that back then means deleting it) and a checksum of what the apply left behind.
 
 The manifest is written in two phases. First it is saved with no checksums, before the first change. After the writes it is updated with the checksum of each file as written. **If the snapshot cannot be saved, nothing is written.** If a run stops after an error, the manifest still records the state of each file.
 
@@ -21,7 +21,7 @@ Two ways in:
 - The command **Undo last apply** takes the newest snapshot that is not itself a restore.
 - The list under **Settings → Settings Assistant → Snapshots → Saved snapshots**, newest first, each with date, origin and number of files. Selecting one opens the same dialog.
 
-The dialog **Restore snapshot** shows one row per file and decides each by comparing the file's present checksum with the one stored at the apply:
+The dialog **Restore snapshot** shows one row per file that differs from its state before the apply and decides each by comparing the file's present checksum with the one stored at the apply. If no file differs, no dialog opens, and the notice says that there is nothing to restore.
 
 | Row text | Meaning | Ticked |
 |---|---|---|

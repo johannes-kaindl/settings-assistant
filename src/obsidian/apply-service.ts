@@ -1,16 +1,15 @@
 import { Notice, type App } from "obsidian";
 import { t } from "../vendor/kit/i18n";
 import type { GfsPolicy } from "../vendor/kit/rotation";
-import { runApply, runRestore, type ApplyPorts, type ApplyReport, type RestoreResult, type RowResult } from "../core/apply-run";
-import { restoreDecision } from "../core/snapshot";
+import { restoreState, runApply, runRestore, type ApplyPorts, type ApplyReport, type RestoreItem, type RestoreResult, type RestoreState, type RowResult } from "../core/apply-run";
 import { reconcile, type CheckRow } from "../core/reconcile";
-import { redactValues } from "../core/redact-values";
+import { redactFields, SECRET_REDACT_RULES } from "../vendor/kit/redact";
 import { sameTarget, targetKey, type SettingsProfile, type Target } from "../core/types";
 import { openApplyModal } from "./apply-modal";
 import { readTargetStates } from "./config-io";
 import { isPluginEnabled } from "./plugin-host";
 import { openRestoreModal } from "./restore-modal";
-import { loadRestoreItems, makePorts, pruneSnapshots } from "./snapshots";
+import { loadRestoreItems, makePorts } from "./snapshots";
 import { errorMessage } from "../vendor/kit/error-message";
 
 export interface RestoreRow { path: string; decision: "restore" | "changed" | "unverified"; checked: boolean }
@@ -26,7 +25,7 @@ export interface ApplyDeps {
 function outcomeText(r: RowResult): string {
   switch (r.outcome) {
     // Ein Plugin kann an den Pfad einen Teilbaum mit geheimem Namen zurückschreiben: nur geschwärzt zeigen.
-    case "corrected": return t("outcome.corrected", r.actual === undefined ? "—" : JSON.stringify(redactValues(r.actual).value));
+    case "corrected": return t("outcome.corrected", r.actual === undefined ? "—" : JSON.stringify(redactFields(r.actual, { text: SECRET_REDACT_RULES }).value));
     case "error": return t("outcome.error", r.error ?? "");
     default: return t(`outcome.${r.outcome}`);
   }
@@ -82,10 +81,8 @@ export class ApplyService {
       const confirm = this.deps.confirm ?? ((rs, reload) => openApplyModal(this.app, rs, reload));
       const selected = await confirm(rows, [...ids]);
       if (selected === null) return { cancelled: true };
-      const ports = this.deps.ports ?? makePorts(this.app);
+      const ports = this.deps.ports ?? makePorts(this.app, this.settings().retention);
       const report = await runApply(selected, ports, { configDir: this.app.vault.configDir, origin });
-      // Aufräumen darf den Bericht nicht verdecken.
-      if (report.snapshotDir !== null) await pruneSnapshots(this.app, Date.now(), this.settings().retention, [report.snapshotDir]).catch(() => []);
       new Notice(formatReport(report));
       return report;
     } catch (e) {
@@ -104,25 +101,30 @@ export class ApplyService {
     if (this.running) { new Notice(t("restore.busy")); return { busy: true }; }
     this.running = true;
     try {
-      const ports = this.deps.ports ?? makePorts(this.app);
-      const items = await loadRestoreItems(this.app, dir);
+      const ports = this.deps.ports ?? makePorts(this.app, this.settings().retention);
+      // Dateien, die schon wie vor dem Lauf sind (`done`), haben nichts zum Zurückholen und stehen nicht im Dialog.
+      const items: RestoreItem[] = [];
+      const decisions = new Map<string, Exclude<RestoreState, "done">>();
+      for (const it of await loadRestoreItems(this.app, dir)) {
+        const state = restoreState(it, await ports.read(it.entry.path));
+        if (state === "done") continue;
+        items.push(it);
+        decisions.set(it.entry.path, state);
+      }
       if (items.length === 0) { new Notice(t("restore.none")); return { cancelled: true }; }
-      const decisions = new Map<string, RestoreRow["decision"]>();
-      for (const it of items) decisions.set(it.file.path, restoreDecision(it.file, await ports.read(it.file.path)));
       const rows: RestoreRow[] = items.map((it) => {
-        const decision = decisions.get(it.file.path) ?? "changed";
-        return { path: it.file.path, decision, checked: decision === "restore" };
+        const decision = decisions.get(it.entry.path) ?? "changed";
+        return { path: it.entry.path, decision, checked: decision === "restore" };
       });
       const confirm = this.deps.confirmRestore ?? ((rs) => openRestoreModal(this.app, rs));
       const chosen = await confirm(rows);
       if (chosen === null || !rows.some((r) => chosen.has(r.path))) return { cancelled: true };
       // Abgewählte unveränderte Dateien fallen ganz heraus; abgewählte geänderte bleiben im Eingang und erscheinen im Bericht als „bleibt“.
-      const todo = items.filter((it) => decisions.get(it.file.path) !== "restore" || chosen.has(it.file.path));
+      const todo = items.filter((it) => decisions.get(it.entry.path) !== "restore" || chosen.has(it.entry.path));
       const force = new Set([...chosen].filter((p) => decisions.get(p) !== "restore"));
       const origin = `restore:${dir}`;
       const run = await runRestore(todo, force, ports, { origin });
       const report: RestoreReport = { origin, ...run };
-      if (run.snapshotDir !== null) await pruneSnapshots(this.app, Date.now(), this.settings().retention, [run.snapshotDir]).catch(() => []);
       new Notice(formatRestoreReport(report));
       return report;
     } catch (e) {

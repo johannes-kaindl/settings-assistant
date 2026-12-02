@@ -1,10 +1,10 @@
 {
   "source": "code-kit",
-  "version": "0.96.0",
-  "sha": "988fd2d",
-  "vendored": "clipboard.ts, link-guard.ts, remote-resources.ts, leave-tree.ts, sse.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, model-choice.ts, model-list-cache.ts, reasoning.ts, capabilities.ts, think-splitter.ts, timeout.ts, error_body.ts, i18n.ts, settings.ts, sampling-profiles.ts, rotation.ts, backend-probe.ts, redact.ts, safe-markdown.ts, secrets.ts, embeddings-client.ts, model-context.ts, local-stamp.ts, chat-history.ts, stream-blocks.ts, anthropic-wire.ts, chat-archive.ts, filename-template.ts, rel-path.ts, error-message.ts, chat-archive-store.ts, chat-archive-strings.ts, run-exclusive.ts, fences.ts, string-list.ts, ensure-dir.ts, filename-policy.ts, settings_schema.ts, num.ts, is-record.ts, regexp-escape.ts, fnv1a.ts",
-  "obsidian_kit_version": "0.115.0",
-  "obsidian_kit_sha": "166ccc8",
-  "obsidian_kit_vendored": "endpoint-source.ts, endpoint-secret-hook.ts, plugin-id.ts, override-guard.ts, tool-provider.ts, filename-sanitizer-source.ts",
+  "version": "0.97.0",
+  "sha": "d472452",
+  "vendored": "clipboard.ts, link-guard.ts, remote-resources.ts, leave-tree.ts, sse.ts, endpoint.ts, endpoint_config.ts, endpoint_diagnostics.ts, model-choice.ts, model-list-cache.ts, reasoning.ts, capabilities.ts, think-splitter.ts, timeout.ts, error_body.ts, i18n.ts, settings.ts, sampling-profiles.ts, rotation.ts, backend-probe.ts, redact.ts, safe-markdown.ts, secrets.ts, embeddings-client.ts, model-context.ts, local-stamp.ts, chat-history.ts, stream-blocks.ts, anthropic-wire.ts, chat-archive.ts, filename-template.ts, rel-path.ts, error-message.ts, chat-archive-store.ts, chat-archive-strings.ts, run-exclusive.ts, fences.ts, string-list.ts, ensure-dir.ts, filename-policy.ts, settings_schema.ts, num.ts, is-record.ts, regexp-escape.ts, fnv1a.ts, run-manifest.ts, bytes-equal.ts",
+  "obsidian_kit_version": "0.116.0",
+  "obsidian_kit_sha": "bca2434",
+  "obsidian_kit_vendored": "endpoint-source.ts, endpoint-secret-hook.ts, plugin-id.ts, override-guard.ts, tool-provider.ts, filename-sanitizer-source.ts, llm-settings.ts",
   "license": "AGPL-3.0-or-later"
 }
