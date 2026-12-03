@@ -6,7 +6,7 @@ Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIO
 
 **Profil:** `ts-node` · `obsidian-plugin`.
 
-**Stand 2026-10-03:** Bau-Tasks 0–17c sind fertig und abgenommen, Version 0.1.0 ist release-reif, aber nicht veröffentlicht (den Release fährt der Master nach Johannes' Freigabe, CORE-AGENT-14). Spec und Plan liegen im Cockpit (Vault `25_Coding/settings-assistant/_SDD/`): `2026-10-03-settings-assistant-design.md` und `2026-10-03-settings-assistant-plan.md`. Nutzer-Doku: `README.md` (EN, kanonisch), `README.de.md`, `docs/` nach Diátaxis mit Einstieg `docs/README.md` (die Hilfe-Zeile im Einstellungs-Tab verlinkt genau dorthin); die Anbieter-API steht in `docs/API.md`.
+**Stand:** veröffentlicht (Version: `manifest.json`); den Release fährt nicht die Repo-Session (CORE-AGENT-14). Spec und Plan liegen im Cockpit (Vault `25_Coding/settings-assistant/_SDD/`): `2026-10-03-settings-assistant-design.md` und `2026-10-03-settings-assistant-plan.md`. Nutzer-Doku: `README.md` (EN, kanonisch), `README.de.md`, `docs/` nach Diátaxis mit Einstieg `docs/README.md` (die Hilfe-Zeile im Einstellungs-Tab verlinkt genau dorthin); die Anbieter-API steht in `docs/API.md`.
 
 ## Project character
 
@@ -18,9 +18,9 @@ Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIO
 
 ## Architecture principles
 
-**Der ganze Code liegt im Kit (seit Welle 41).** Quelle ist `obsidian-kit` `src/apps/settings-assistant/` samt Tests; hier stehen `src/main.ts` (ruft `mountSettingsAssistant`), Manifest, `styles.css` (aus den Kit-Konstanten), Doku, GUI-Smoke und ein Verdrahtungstest. Fachänderungen macht man im Kit und vendort neu; eigener Code hier trägt die Beweislast.
+**Der ganze Code liegt im Kit (seit Welle 41):** `obsidian-kit` `src/apps/settings-assistant/` samt Tests; hier nur `src/main.ts`, Manifest, `styles.css`, Doku, GUI-Smoke und Verdrahtungstest. Fachänderungen im Kit, dann neu vendorn.
 
-**PROF-OBS-03/04 — reiner Kern ohne `obsidian`-Import.** Alles Fachliche liegt im `core/` der App und ist in Node testbar; `npm run check:pure` nagelt das an der vendorten Kopie fest. Nur Controller, Settings-Tab, Views und IO-Adapter importieren `obsidian`.
+**PROF-OBS-03/04:** Das `core/` der App kennt kein `obsidian` (`npm run check:pure` misst die vendorte Kopie).
 
 **Kit-first:** Geteilter Code kommt vendored aus `obsidian-kit` und `code-kit` (`tools/kit-sync.json`, `bash tools/sync-kit.sh`, `--check` misst Drift). Vendorte Dateien unter `src/vendor/` und `tests/vendor/` werden nie von Hand editiert. Übernommene Dateien tragen in Zeile 1 `// uebernommen aus <repo>/<pfad>, <YYYY-MM-DD>`.
 
@@ -35,7 +35,7 @@ Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIO
 
 ## Architecture
 
-Der reine Kern liegt in `core/` der App (`src/vendor/kit-app/settings-assistant/`, Quelle im Kit), die dünnen Adapter in `obsidian/`. Modul für Modul steht es in [`docs/internal/architecture.md`](docs/internal/architecture.md) — lesen, bevor du die App anfasst.
+Modul für Modul: [`docs/internal/architecture.md`](docs/internal/architecture.md), lesen, bevor du die App anfasst.
 
 ## Befehle und Eingänge
 
