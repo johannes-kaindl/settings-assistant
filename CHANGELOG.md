@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.16.0] — 2026-12-03
+
 ### Changed
 - Settings: the “Request” section and the empty snapshot list are indented like the rows next to them instead of sitting at the card edge.
 - The plugin's code now lives in the shared library (obsidian-kit, `src/apps/settings-assistant/`); this repository vendors it. Commands, settings, profiles and the provider API are unchanged.
