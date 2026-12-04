@@ -79,6 +79,50 @@ npm run build   # erzeugt main.js
 
 Die Anleitung [First profile](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/tutorial-first-profile.md) (Englisch) geht all das einmal Schritt für Schritt durch.
 
+## Kommandozeile
+
+Das Plugin meldet Befehle am Kommandozeilen-Interface von Obsidian an (in den allgemeinen Einstellungen von Obsidian einschalten; es gibt das ab Obsidian 1.12.2, dieses Plugin braucht ohnehin 1.15.1). Aufruf ist `obsidian <befehl>`, die Befehle arbeiten gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, gehört `vault=<Name>` **vor** den Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile, die mit `Error: ` beginnt, auf der Standardausgabe, mit `format=json` steht `"ok": false` in der Antwort.
+
+**Über die Kommandozeile wird nichts angewendet und nichts zurückgeholt.** Die Zusage „ein Diff vor jedem Schreiben“ gilt auch dort: Die Befehle lesen und zeigen eine Vorschau, geschrieben wird in der App hinter ihren Dialogen. Den Chat gibt es dort nicht.
+
+| Befehl | Parameter | Was er tut |
+|---|---|---|
+| `settings-assistant:status` | | Nennt die Befehle, die Schreibstufe, die Orte und die Aufbewahrung |
+| `settings-assistant:snapshots` | `limit=` (Standard 20) | Listet die Schnappschüsse, neueste zuerst: ID, Zeit, Herkunft, Zahl der Dateien |
+| `settings-assistant:read` | genau eines von `plugin=<id>` oder `config=<name>` (`hotkeys`, `app`, `appearance`, `core-plugins`, `community-plugins`) | Liest die aktuellen Einstellungen, ohne Geheimnisse |
+| `settings-assistant:plan` | genau eines von `path=`, `file=`; `block=<n>` (Standard: der erste gültige Block) | Zeigt, was das Anwenden des Profils in dieser Notiz ändern würde |
+| `settings-assistant:restore` | `id=<schnappschuss>`; `dry-run` | Zeigt je Datei, was das Zurückholen brächte; ein echter Lauf antwortet `needs-review` (oder `unchanged`, wenn nichts zurückzuholen ist) |
+
+Alle Befehle nehmen `format=json` für Skripte. Antworten auf das Tragende gekürzt:
+
+```text
+$ obsidian settings-assistant:read plugin=sa-proof-probe format=json
+{"ok":true,"effect":"none","data":{"target":"plugins.sa-proof-probe","exists":true,"settings":{"folder":"Exports","count":3,"server":"https://[redacted]@example.invalid/api","note":"use [redacted-token] here"},"withheld":["apiKey","note","privateKey","server"]}, …}
+
+$ obsidian settings-assistant:plan file=demo
+Block 1 of 3 in profiles/demo.md: 1 setting would change, 1 key would be added, 1 already matches, 1 secret, 1 cannot be written. Nothing was written; apply it in the app.
+plugins.sa-proof-probe.folder  would change: "Exports" -> "Archive"
+plugins.sa-proof-probe.count  already matches
+plugins.sa-proof-probe.extra  key would be added: true
+plugins.sa-proof-probe.apiKey  secret, left out
+plugins.sa-proof-absent.a  plugin not installed
+
+$ obsidian settings-assistant:restore id=2026-01-02T03-04-05 dry-run
+(dry run, nothing written) Restoring snapshot 2026-01-02T03-04-05 in the app would bring back 2 files; 1 file changed since or cannot be verified and would stay unless ticked there.
+.obsidian/plugins/sa-proof-probe/data.json  unchanged since the apply  (would be written back)
+.obsidian/hotkeys.json  changed since  (stays unless ticked in the app, then it would be written back)
+.obsidian/plugins/sa-proof-new/data.json  unchanged since the apply  (would be removed)
+the app saves a safety snapshot below .obsidian/plugins/settings-assistant/snapshots first
+needs a review in the app: .obsidian/hotkeys.json
+
+$ obsidian settings-assistant:restore id=2026-01-02T03-04-05 format=json
+{"ok":false,"error":{"code":"needs-review","message":"the app promises a review before \"settings-assistant:restore\" writes, so the CLI only shows what it would do: …","hint":"Apply it in the app. With dry-run the preview comes as an ordinary answer."}, …}
+```
+
+**Geheimnisse.** Felder mit geheim klingendem Namen werden nicht aufgeführt, Schlüssel und Zugangsdaten in anderen Texten ausgeblendet, `data.withheld` nennt die Stellen. In `plan` zeigt eine Zeile mit so einem Wert keinen Wert und sagt auch nicht, ob sie sich ändern würde. Die Kommandozeile ist strenger als die Prüfzeilen in der App und verbirgt auch Namen wie `key`, `passphrase` oder `webhook` (nicht in `hotkeys.json`), deshalb fehlen auch manche harmlosen Felder. Erkannt wird an Namen und Textmustern: Ein Geheimnis unter harmlosem Namen ohne erkennbares Muster, etwa im Pfad einer Web-Adresse, wird gezeigt. Die Einstellungen von Settings Assistant selbst sind nicht lesbar.
+
+Keiner dieser Befehle schreibt eine Datei, legt einen Schnappschuss an, öffnet einen Dialog oder schaltet ein Plugin aus.
+
 ## Konfiguration
 
 **Einstellungen → Community-Plugins → Settings Assistant**, von oben nach unten:
