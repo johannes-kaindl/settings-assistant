@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- Commands on the Obsidian CLI (Obsidian 1.12.2 or newer): `settings-assistant:status`, `settings-assistant:snapshots`, `settings-assistant:read`, `settings-assistant:plan` (what the profile in a note would change) and `settings-assistant:restore` (what restoring a snapshot would bring back). Nothing is applied or restored from the command line, and secret fields are left out of every answer.
+
+### Changed
+- Shared library updated (obsidian-kit 0.121.0 with the command-line binding of this plugin, code-kit 0.103.0).
+
 ## [0.16.0] — 2026-12-03
 
 ### Changed

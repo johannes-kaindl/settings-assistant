@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";
 import { tn } from "../core/plural";
@@ -20,6 +20,8 @@ import { renderProfileBlock } from "./profile-block";
 import { CHAT_MODE, SettingsAssistantSettingTab } from "./settings-tab";
 import { listSnapshots, pickUndoTarget } from "./snapshots";
 import { SettingsChatHost, VIEW_TYPE_SA_CHAT, newChatState, refreshChatViews } from "./chat-host";
+import { registerSettingsAssistantCli } from "./cli";
+import type { CliRegistration } from "../../../kit-obsidian/cli-actions";
 import { readConfig } from "./config-io";
 import { openExportState } from "./export-state";
 import { installedPlugins } from "./plugin-host";
@@ -37,6 +39,8 @@ export class SettingsAssistantController {
   api!: SettingsAssistantApi;
   /** Die LLM-Anbindung: Endpunkt-Quelle, Auflösung, Parameter, Client, Prüfung der Antwort und die Settings-Abschnitte. */
   llm!: LlmConnection;
+  /** Was beim Anmelden der Befehle am Obsidian-CLI herauskam (ohne die API: `available: false`). */
+  cli!: CliRegistration;
   private unsubscribeManager: () => void = () => {};
   private settingTab: SettingsAssistantSettingTab | null = null;
   /** Verlauf und Plugin-Auswahl des Chats: nur im Speicher, überleben das Schließen und Öffnen der Ansicht. */
@@ -203,6 +207,7 @@ export class SettingsAssistantController {
       },
     });
     this.plugin.addRibbonIcon("sliders-horizontal", t("cmd.chat"), () => { void this.openChat(); });
+    this.cli = registerSettingsAssistantCli(this.plugin, this);
 
     void this.llm.resolve().catch(() => undefined);
     this.unsubscribeManager = onEndpointManagerChanged(this.app, () => { this.llm.invalidate(); void this.llm.resolve().then(() => this.refreshChatViews({ models: true })).catch(() => undefined); });

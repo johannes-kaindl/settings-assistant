@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, type App } from "obsidian";
 import { t } from "../../../kit/i18n";
 import type { GfsPolicy } from "../../../kit/rotation";
@@ -15,6 +15,8 @@ import { errorMessage } from "../../../kit/error-message";
 
 export interface RestoreRow { path: string; decision: "restore" | "changed" | "unverified"; checked: boolean }
 export interface RestoreReport { origin: string; snapshotDir: string | null; results: RestoreResult[] }
+/** Was ein Zurückholen vorlegt, bevor jemand entscheidet: je Datei mit etwas zum Zurückholen eine Zeile; `done` zählt die Dateien, die schon wie vor dem Lauf sind. */
+export interface RestorePlan { items: RestoreItem[]; decisions: Map<string, Exclude<RestoreState, "done">>; rows: RestoreRow[]; done: number }
 
 export interface ApplyDeps {
   ports?: ApplyPorts;
@@ -71,18 +73,46 @@ export class ApplyService {
     return reconcile(profile, await readTargetStates(this.app, targets));
   }
 
+  /** Die eingeschalteten Plugins unter diesen Zielen: sie werden zum Schreiben aus- und wieder eingeschaltet. */
+  willReload(targets: readonly Target[]): string[] {
+    const ids = new Set<string>();
+    for (const t_ of targets) if (t_.kind === "plugin" && isPluginEnabled(this.app, t_.id)) ids.add(t_.id);
+    return [...ids];
+  }
+
+  /** Rechnet das Zurückholen eines Laufs, ohne zu schreiben: dieselbe Grundlage für den Dialog und die Vorschau am CLI. */
+  async planRestore(dir: string, ports: ApplyPorts = this.ports()): Promise<RestorePlan> {
+    // Dateien, die schon wie vor dem Lauf sind (`done`), haben nichts zum Zurückholen und stehen nicht im Dialog.
+    const items: RestoreItem[] = [];
+    const decisions = new Map<string, Exclude<RestoreState, "done">>();
+    let done = 0;
+    for (const it of await loadRestoreItems(this.app, dir)) {
+      const state = restoreState(it, await ports.read(it.entry.path));
+      if (state === "done") { done++; continue; }
+      items.push(it);
+      decisions.set(it.entry.path, state);
+    }
+    const rows: RestoreRow[] = items.map((it) => {
+      const decision = decisions.get(it.entry.path) ?? "changed";
+      return { path: it.entry.path, decision, checked: decision === "restore" };
+    });
+    return { items, decisions, rows, done };
+  }
+
+  private ports(): ApplyPorts {
+    return this.deps.ports ?? makePorts(this.app, this.settings().retention);
+  }
+
   async applyInteractive(profile: SettingsProfile, origin: string): Promise<ApplyReport | { cancelled: true } | { busy: true } | { error: string }> {
     // Wie bei Restore/Undo: jeder Aufrufer ist ein Klick; Schweigen sähe aus wie „nichts passiert“.
     if (this.running) { new Notice(t("restore.busy")); return { busy: true }; }
     this.running = true;
     try {
       const rows = await this.plan(profile);
-      const ids = new Set<string>();
-      for (const r of rows) if (r.selectable && r.target.kind === "plugin" && isPluginEnabled(this.app, r.target.id)) ids.add(r.target.id);
       const confirm = this.deps.confirm ?? ((rs, reload) => openApplyModal(this.app, rs, reload));
-      const selected = await confirm(rows, [...ids]);
+      const selected = await confirm(rows, this.willReload(rows.filter((r) => r.selectable).map((r) => r.target)));
       if (selected === null) return { cancelled: true };
-      const ports = this.deps.ports ?? makePorts(this.app, this.settings().retention);
+      const ports = this.ports();
       const report = await runApply(selected, ports, { configDir: this.app.vault.configDir, origin });
       new Notice(formatReport(report));
       return report;
@@ -102,21 +132,9 @@ export class ApplyService {
     if (this.running) { new Notice(t("restore.busy")); return { busy: true }; }
     this.running = true;
     try {
-      const ports = this.deps.ports ?? makePorts(this.app, this.settings().retention);
-      // Dateien, die schon wie vor dem Lauf sind (`done`), haben nichts zum Zurückholen und stehen nicht im Dialog.
-      const items: RestoreItem[] = [];
-      const decisions = new Map<string, Exclude<RestoreState, "done">>();
-      for (const it of await loadRestoreItems(this.app, dir)) {
-        const state = restoreState(it, await ports.read(it.entry.path));
-        if (state === "done") continue;
-        items.push(it);
-        decisions.set(it.entry.path, state);
-      }
+      const ports = this.ports();
+      const { items, decisions, rows } = await this.planRestore(dir, ports);
       if (items.length === 0) { new Notice(t("restore.none")); return { cancelled: true }; }
-      const rows: RestoreRow[] = items.map((it) => {
-        const decision = decisions.get(it.entry.path) ?? "changed";
-        return { path: it.entry.path, decision, checked: decision === "restore" };
-      });
       const confirm = this.deps.confirmRestore ?? ((rs) => openRestoreModal(this.app, rs));
       const chosen = await confirm(rows);
       if (chosen === null || !rows.some((r) => chosen.has(r.path))) return { cancelled: true };

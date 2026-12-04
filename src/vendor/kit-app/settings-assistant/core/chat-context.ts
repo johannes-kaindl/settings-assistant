@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/core/chat-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/core/chat-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseProfile, type ParseResult } from "./profile";
 import { findProfileFences } from "./profile-fence";
 import type { ChatHistory } from "../../../kit/chat-history";
@@ -50,12 +50,14 @@ export function extractProfileBlocks(answer: string): Array<{ raw: string; resul
   return findProfileFences(answer).filter((f) => f.closed).map((f) => ({ raw: f.body.trim(), result: parseProfile(f.body.trim()) }));
 }
 
+/** Alle `settings-profile`-Blöcke einer Notiz in Reihenfolge; `number` zählt ab 1 über alle Zäune, auch die ungültigen (`block=` am CLI). `result` ist `null`, solange der Zaun offen ist. */
+export function profileBlocksOfNote(noteText: string): Array<{ number: number; start: number; end: number; result: ParseResult | null }> {
+  return findProfileFences(noteText).map((f, i) => ({ number: i + 1, start: f.start, end: f.end, result: f.closed ? parseProfile(f.body.trim()) : null }));
+}
+
 /** Das Profil für „Apply profile in this note…“: der gültige Block, in dem die Zeile steht, sonst der erste; ohne Cursor (`null`, Lesemodus) der erste. */
 export function profileAt(noteText: string, line: number | null): SettingsProfile | null {
-  const valid = findProfileFences(noteText).filter((f) => f.closed).flatMap((f) => {
-    const r = parseProfile(f.body.trim());
-    return r.ok ? [{ start: f.start, end: f.end, profile: r.profile }] : [];
-  });
+  const valid = profileBlocksOfNote(noteText).flatMap((b) => (b.result?.ok ? [{ start: b.start, end: b.end, profile: b.result.profile }] : []));
   return (valid.find((b) => line !== null && line >= b.start && line < b.end) ?? valid[0])?.profile ?? null;
 }
 

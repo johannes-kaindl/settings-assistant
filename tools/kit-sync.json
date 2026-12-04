@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.117.0"
+      "ref": "a31e3965d7d14b4b47032dda6298dbb3fee4b9ca"
     },
     "code-kit": {
-      "ref": "0.97.0"
+      "ref": "0.103.0"
     }
   },
   "targets": [
@@ -72,7 +72,8 @@
         "regexp-escape",
         "fnv1a",
         "run-manifest",
-        "bytes-equal"
+        "bytes-equal",
+        "cli-contract"
       ]
     },
     {
@@ -157,7 +158,8 @@
         "plugin-settings",
         "sidebar-view",
         "run-snapshot",
-        "file-snapshot"
+        "file-snapshot",
+        "cli-actions"
       ],
       "rewrite": [
         [
@@ -207,6 +209,7 @@
         "apply-run",
         "chat-ask",
         "chat-context",
+        "cli-view",
         "llm-settings",
         "patch",
         "plural",
@@ -246,6 +249,7 @@
         "chat-answer",
         "chat-host",
         "check-rows-view",
+        "cli",
         "config-io",
         "controller",
         "export-state",

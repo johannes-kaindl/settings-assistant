@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { ApplyReport, RowOutcome } from "../core/apply-run";
 import { isValidPluginId, parseProfile } from "../core/profile";
@@ -63,7 +63,8 @@ function toProfile(input: unknown): { ok: true; profile: SettingsProfile } | Api
   return r.ok ? r : { error: r.error.code };
 }
 
-function toApiRow(r: CheckRow): ApiCheckRow {
+/** Eine Prüfzeile, wie sie das Plugin nach außen gibt (API und CLI). */
+export function toApiRow(r: CheckRow): ApiCheckRow {
   const target = targetKey(r.target);
   const path = r.path.join(".");
   // 🔒-Zeilen tragen nur Schlüsselname und Status — weder Wert noch Notiz.

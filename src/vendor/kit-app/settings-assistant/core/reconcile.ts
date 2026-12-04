@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { noteKey } from "./profile";
 import { isSecretPath, redactFields } from "../../../kit/redact";
 import { deepEqual, getAt, isPlainObject, leaves, sameTarget, type Json, type SettingsProfile, type Target } from "./types";

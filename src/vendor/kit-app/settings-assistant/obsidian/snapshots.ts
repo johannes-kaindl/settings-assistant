@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.117.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Schnappschuss je Lauf: Ablage, Liste, Altläufe, Ausdünnen und Zurückholen kommen aus dem Kit (`run-snapshot`). Hier stehen die Auswahl je Datei (Dialog)
 // und die Regel, dass Plugin-Konfigurationen nur bei abgeschaltetem Plugin geschrieben werden (`io` für `restoreRun`).
 import type { App } from "obsidian";
