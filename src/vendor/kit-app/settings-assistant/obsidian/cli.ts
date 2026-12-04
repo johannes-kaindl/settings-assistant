@@ -135,7 +135,7 @@ async function plan(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   const other = shown.length - counts.change - counts.missing_key - counts.same - counts.secret;
   return {
     summary: `Block ${picked.number} of ${picked.total} in ${file.path}: ${count(counts.change, "setting")} would change, ${count(counts.missing_key, "key")} would be added, `
-      + `${counts.same} already match, ${counts.secret} secret, ${other} cannot be written. Nothing was written; apply it in the app.`,
+      + `${counts.same} already ${counts.same === 1 ? "matches" : "match"}, ${counts.secret} secret, ${other} cannot be written. Nothing was written; apply it in the app.`,
     effect: "none",
     details: [
       ...shown.map(rowLine),
@@ -157,6 +157,10 @@ async function previewRestore(ctl: SettingsAssistantController, call: CliCall): 
     const item = p.items.find((i) => i.entry.path === row.path);
     return { path: row.path, state: row.decision, action: item?.savedText === null ? "delete" : "write", checked: row.checked };
   });
+  const fate = (f: (typeof files)[number]): string => {
+    const would = f.action === "delete" ? "would be removed" : "would be written back";
+    return f.checked ? would : `stays unless ticked in the app, then it ${would}`;
+  };
   const back = files.filter((f) => f.checked);
   const held = files.filter((f) => !f.checked);
   const reloads = ctl.applyService.willReload(p.items.map((i) => i.target));
@@ -170,7 +174,7 @@ async function previewRestore(ctl: SettingsAssistantController, call: CliCall): 
     paths: back.map((f) => f.path),
     needsReview: held.map((f) => f.path),
     details: [
-      ...files.map((f) => `${f.path}  ${f.state === "restore" ? "unchanged since the apply" : f.state === "changed" ? "changed since" : "unverified"}  (${f.action === "delete" ? "would be removed" : "would be written back"})`),
+      ...files.map((f) => `${f.path}  ${f.state === "restore" ? "unchanged since the apply" : f.state === "changed" ? "changed since" : "unverified"}  (${fate(f)})`),
       ...(p.done === 0 ? [] : [`${count(p.done, "file")} already as before`]),
       ...(back.length === 0 ? [] : [`the app saves a safety snapshot below ${snapshotRoot(call.app)} first`]),
       ...(reloads.length === 0 ? [] : [`enabled plugins the app may switch off and on again: ${reloads.join(", ")}`]),
