@@ -40,7 +40,7 @@ Modul für Modul: [`docs/internal/architecture.md`](docs/internal/architecture.m
 ## Befehle und Eingänge
 
 - Befehle: `apply-profile`, `undo-last-apply`, `export-plugin-state`, `save-suggestion-as-note`, `open-chat`, `new-chat`, `open-past-chats`; dazu ein Ribbon-Symbol (`sliders-horizontal`) für den Chat und der Codeblock-Prozessor `settings-profile`.
-- Obsidian-CLI (Stand 2026-12-04): Befehle gebaut und bewiesen (37/37), ungetaggt; Release liegt beim Dach. `status`, `snapshots`, `read`, `plan`, `restore` (nur Vorschau, `review`); am CLI wird nie geschrieben, auch nicht bei neuen Aktionen. Code in der App (`obsidian/cli.ts`, `core/cli-view.ts`); Beschreibung für Nutzer in `README.md` § „Command line“.
+- Obsidian-CLI (2026-12-04): gebaut und bewiesen (37/37), ungetaggt; Release liegt beim Dach. `status`, `snapshots`, `read`, `plan`, `restore` (nur Vorschau); am CLI wird nie geschrieben, auch nicht bei neuen Aktionen. Code: `obsidian/cli.ts`, `core/cli-view.ts` der App; Nutzer-Doku: `README.md` § „Command line“.
 - Drei Eingänge, ein Schreibweg: Profil-Notiz (Herkunft `note:<pfad>`), Chat (`chat:<zeit>/<modell>`), API (`api:<aufrufer>`); ein Zurückholen trägt `restore:<ordner>`.
 - Die API (`docs/API.md`) öffnet beim Schreiben immer den eigenen Dialog (`confirms: "provider"`); es gibt keinen Parameter, der die Bestätigung umgeht.
 
