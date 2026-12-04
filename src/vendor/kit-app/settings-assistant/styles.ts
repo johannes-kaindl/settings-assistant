@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Eigene Regeln von Settings Assistant (Präfix `sa-`, nur Theme-Variablen, UI-STANDARD §3). Das Plugin schreibt den Text in seine `styles.css`, vor die Kit-Bausteine. Reines Literal. */
 export const SETTINGS_ASSISTANT_CSS = `
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Praefix sa-. Kein !important. */

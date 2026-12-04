@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).

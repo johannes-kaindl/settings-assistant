@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Settings Assistant als App im Kit: ändert Einstellungen von Obsidian und seinen Plugins über geprüfte Profile (Codeblock `settings-profile`) oder einen Chat mit einem lokalen LLM, mit Diff vor jedem Schreiben und Schnappschüssen.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountSettingsAssistant`) und `styles.css` (`SETTINGS_ASSISTANT_CSS` und die Kit-Bausteine).
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/settings-assistant/` über `tools/kit-sync` nach `src/vendor/kit-app/settings-assistant/`. */

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.121.0, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { buildContext, suggestPlugins, type PluginInfo } from "./chat-context";
 import { isStringList } from "../../../kit/string-list";
 
