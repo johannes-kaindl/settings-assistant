@@ -14,6 +14,7 @@ The plugin tests a row in this order and takes the first that applies.
 | `not-installed` | plugin not installed | ⚠ | no | no | The target is a plugin and no plugin with that id is installed. |
 | `unreadable` | file is not valid JSON | ⚠ | no | no | The target file exists but is not valid JSON. It is not touched. |
 | `read-only` | read-only in this version | 👁 | no | no | The target is not writable: `app`, `appearance`, `core-plugins`, `community-plugins`, or the plugin's own settings. The current and wanted values are shown. |
+| `number-loss` | not writable — the file holds a number that rewriting would change | ⚠ | no | no | The target file holds a number that reading and saving it again would change, for example a 64-bit id beyond 2^53. The file is not touched. Rows whose value already matches stay `same`. |
 | `shape-conflict` | path blocked by a non-object value | ⚠ | no | no | A value on the way to the leaf exists and is not an object. |
 | `missing-key` | key not found in file | + | no | yes, after ticking | The key does not exist in the file, or the file does not exist yet. This is how invented keys show up. |
 | `same` | already set | ✓ | no | no | The value in the file equals the profile's (compared deeply). |

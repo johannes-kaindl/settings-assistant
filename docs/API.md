@@ -68,6 +68,7 @@ Next to its own contract the plugin offers the library's tool-provider contract 
 - `unknown-tool`: `execute` does not know the name.
 - `failed`: unexpected error in the plugin or while writing; the text stays inside the plugin.
 - `invalid-profile`: the profile cannot be serialized as JSON.
+- `number-loss`: the profile text holds a number that reading it would change (an integer beyond 2^53, for example). This guard only sees text: in an object such a number is already rounded on the caller's side, so pass JSON text for such values.
 - Profile errors, each the parser's word: `invalid-json`, `not-object`, `missing-version`, `bad-version`, `future-version`, `bad-section`.
 
 ## Example: a host with an agent loop (tool contract of the library)
