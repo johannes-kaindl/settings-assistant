@@ -1,5 +1,5 @@
 /**
- * GUI-Smoke — faehrt die Pruefpunkte P1-P46 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
+ * GUI-Smoke — faehrt die Pruefpunkte P1-P51 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
  *
  * Gemessen wird die SACHE: Dateiinhalt auf Platte (`sa-probe/data.json`, `hotkeys.json`, Schnappschuss-
  * Manifest), Dialogtext, Notice — nicht die Existenz eines Elements. Das Testplugin `sa-probe`
@@ -32,7 +32,7 @@
  * `npm run smoke:gui -- --launch --dataview --port <PORT>` fuehrt NUR drei eigene Punkte (D1-D3, eigener Nenner) und legt Dataview in den
  * Vault: die drei Dateien werden aus einer vorhandenen Installation unter ~/Documents/*\/.obsidian/plugins/dataview LESEND kopiert (oder
  * aus `DATAVIEW_QUELLE=<Ordner>`), JS-Abfragen und Inline-JS stehen an. D2 ist die Gegenprobe und laeuft zuerst: schlaegt sie nicht an
- * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P46.
+ * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P51.
  *
  * Der erste Lauf nach Profilanlage ist ein Aufwaermlauf und zaehlt nicht. Die regulaere Instanz auf 9222
  * wird nicht angefasst. Gemessen wird im eigenen Staging-Vault (`stagingVaultDir()`), nie im
@@ -123,6 +123,10 @@ const PUNKTE = [
   "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt die Zeile „Automatisch“ mit Warnzeichen und Text, die gespeicherte Wahl bleibt in der data.json und gilt wieder, sobald der Endpunkt zurueck ist",
   "P46 Selbst-Abo: meldet der Manager eine Aenderung (Endpunkt entfernt), zeichnet die Zeile neu, ohne dass der Wirt sie neu baut oder die Ansichten aktualisiert",
   "P47 Befehle zu den Knoepfen mit Wirkung nach aussen: „Apply profile in this note…“ oeffnet den Anwenden-Dialog (ohne Profilblock nicht verfuegbar), „Save latest suggestion as profile note“ legt die Notiz an (ohne Vorschlag nicht verfuegbar)",
+  "P48 Zahlenwache am echten Adapter: eine data.json mit 9007199254740993 wird nicht angeboten und bleibt byte-gleich, ein Profil-Text mit der Zahl wird abgelehnt; Gegenprobe: das von JavaScript selbst geschriebene 18446744073709552000 wird angewendet und bleibt stehen",
+  "P49 Teilweises Zurueckholen (Aufbewahrung 1 je Tag): aus einem Lauf mit zwei Dateien eine zurueckholen laesst den Lauf liegen, die andere kommt danach aus demselben Lauf zurueck",
+  "P50 Chat-Eingabe: der Tab zeigt „Chat input“ mit beiden Zeilen, „Input position: Top“ setzt die Eingabe ueber den Verlauf, ohne „Enter sends“ sendet Enter nicht (Gegenprobe: mit sendet es), der Befehl „Toggle thinking“ kippt die Denk-Steuerung und zurueck",
+  "P51 „Apply profile in this note…“ bei fokussiertem eigenem Chat oeffnet den Dialog zur Notiz im Hauptbereich; mit fokussiertem Datei-Explorer ist der Befehl nicht verfuegbar",
 ] as const;
 type PunktName = (typeof PUNKTE)[number];
 const pn = (prefix: string): PunktName => {
@@ -1836,6 +1840,247 @@ async function p47(c: Ctx): Promise<void> {
     `Apply ohne Block verfuegbar: ${String(ohne)}, in „Profile demo“: ${String(mit)}, Dialog „${titel || "FEHLT"}“, nach Abbrechen Datei unveraendert: ${String(unveraendert)} · Save ohne Vorschlag verfuegbar: ${String(saveOhne)}, Notice ${notiz === null ? "FEHLT" : "da"}, neue Profilnotizen ${dateien.n}, mit dem Wert: ${String(dateien.inhalt)}`);
 }
 
+/** sa-probe mit genau diesem Dateitext laden: `JSON.stringify` wie in `resetProbe` kann eine Zahl jenseits von 2^53 nicht schreiben. */
+async function schreibeProbeRoh(cdp: Cdp, text: string): Promise<void> {
+  const r = await cdp.evaluate<{ ok: boolean }>(`
+    const id = ${q(PROBE_ID)};
+    if (app.plugins.plugins[id]) await app.plugins.disablePlugin(id);
+    await app.vault.adapter.write(app.vault.configDir + ${q(PROBE_DATA)}, ${q(text)});
+    await app.plugins.enablePlugin(id);
+    await new Promise((r) => setTimeout(r, 400));
+    return { ok: !!app.plugins.plugins[id] };
+  `);
+  if (!r.ok) throw new Vorbedingung("sa-probe laesst sich nicht neu laden");
+  if ((await leseProbeText(cdp)) !== text) throw new Vorbedingung("der Rohtext steht nach dem Laden nicht unveraendert in der Datei");
+}
+const rohDaten = (zahl: string): string => `{\n  "maxRounds": 50,\n  "clamp": 10,\n  "saveOnUnload": false,\n  "bigId": ${zahl}\n}`;
+
+async function p48(c: Ctx): Promise<void> {
+  const gross = "9007199254740993";
+  const jsGross = "18446744073709552000";
+  await schreibeProbeRoh(c.cdp, rohDaten(gross));
+  await oeffneNotiz(c.cdp, "Profile demo");
+  const z = await leseZeilen(c.cdp);
+  await clearNotices(c.cdp);
+  // Faellt die Wache aus, wird hier angewendet: dann zeigt die Datei den Schaden.
+  if (z.applyDisabled === false) {
+    await klickeAnwenden(c.cdp);
+    if (await warteAufDialog([c.cdp], 4000)) { await dialogKlick(c.cdp, "cta"); await dialogWeg(c.cdp); await sleep(800); }
+  }
+  const nach = await leseProbeText(c.cdp);
+  const profil = JSON.stringify({ version: 1, plugins: { [PROBE_ID]: { maxRounds: 1 } } }).replace('"maxRounds":1', `"maxRounds":${gross}`);
+  const api = await c.cdp.evaluate<{ error?: string }>(`return await app.plugins.plugins[${q(PLUGIN_ID)}].api.planProfile(${q(profil)});`);
+  await schreibeProbeRoh(c.cdp, rohDaten(jsGross));
+  await oeffneNotiz(c.cdp, "Profile demo");
+  const g = await leseZeilen(c.cdp);
+  await clearNotices(c.cdp);
+  await klickeAnwenden(c.cdp);
+  if (!(await warteAufDialog([c.cdp]))) throw new Vorbedingung("Anwenden-Dialog der Gegenprobe oeffnet sich nicht");
+  await dialogKlick(c.cdp, "cta");
+  await dialogWeg(c.cdp);
+  await warteAufNotice(c.cdp, "Settings applied");
+  await sleep(500);
+  const gNach = await leseProbeText(c.cdp);
+  const wache = (z.rows[0]?.cls.includes("is-number-loss") ?? false) && z.applyDisabled === true && nach === rohDaten(gross);
+  const abgelehnt = api.error === "number-loss";
+  const gegen = (g.rows[0]?.cls.includes("is-change") ?? false) && gNach.includes(`"bigId": ${jsGross}`) && gNach.includes('"maxRounds": 20');
+  record(pn("P48"), wache && abgelehnt && gegen,
+    `Zeile „${z.rows[0]?.status ?? "FEHLT"}“, Anwenden gesperrt ${String(z.applyDisabled)}, Datei byte-gleich ${String(nach === rohDaten(gross))}${nach === rohDaten(gross) ? "" : ` (jetzt: ${/"bigId": *([0-9]+)/.exec(nach)?.[1] ?? "?"})`} · API-Profil: ${api.error ?? "ANGENOMMEN"} · Gegenprobe: Zeile „${g.rows[0]?.status ?? "FEHLT"}“, bigId ${/"bigId": *([0-9]+)/.exec(gNach)?.[1] ?? "?"}, maxRounds 20: ${String(gNach.includes('"maxRounds": 20'))}`);
+}
+
+const BEIDE = "SA smoke both";
+async function p49(c: Ctx): Promise<void> {
+  await resetProbe(c.cdp);
+  const profil = { version: 1, plugins: { [PROBE_ID]: { maxRounds: 21 } }, hotkeys: { "workspace:toggle-pin": [{ modifiers: ["Mod", "Alt"], key: "J" }] } };
+  const alt = await c.cdp.evaluate<{ r: unknown }>(`
+    const pl = app.plugins.plugins[${q(PLUGIN_ID)}];
+    const root = app.vault.configDir + ${q(SNAP_ROOT)};
+    if (await app.vault.adapter.exists(root)) await app.vault.adapter.rmdir(root, true);
+    await app.vault.adapter.write(app.vault.configDir + "/hotkeys.json", "{}");
+    const r = pl.settings.retention;
+    pl.settings.retention = { today: 1, days: 1, weeks: 0, months: 0 };
+    const text = ${q(["```settings-profile", JSON.stringify(profil), "```"].join("\n"))};
+    const f = app.vault.getAbstractFileByPath(${q(`${BEIDE}.md`)});
+    if (f) await app.vault.modify(f, text); else await app.vault.create(${q(`${BEIDE}.md`)}, text);
+    await new Promise((res) => setTimeout(res, 800));
+    return { r };
+  `);
+  const hotkeys = (): Promise<string> => c.cdp.evaluate<{ t: string }>(`return { t: await app.vault.adapter.read(app.vault.configDir + "/hotkeys.json") };`).then((x) => x.t);
+  let stelle: SettingsStelle | null = null;
+  try {
+    const anwenden = async (notiz: string): Promise<void> => {
+      await oeffneNotiz(c.cdp, notiz);
+      await clearNotices(c.cdp);
+      await klickeAnwenden(c.cdp);
+      if (!(await warteAufDialog([c.cdp]))) throw new Vorbedingung(`Anwenden-Dialog zu ${notiz} oeffnet sich nicht`);
+      await dialogKlick(c.cdp, "tick");
+      await sleep(200);
+      await dialogKlick(c.cdp, "cta");
+      if (!(await dialogWeg(c.cdp))) throw new Vorbedingung(`Anwenden-Dialog zu ${notiz} schliesst sich nicht`);
+      await warteAufNotice(c.cdp, "Settings applied");
+      await sleep(1100);
+    };
+    await anwenden("Profile demo");
+    await anwenden(BEIDE);
+    const lauf = await neuesterSchnappschuss(c.cdp);
+    if (!lauf || lauf.files.length !== 2) throw new Vorbedingung(`der zweite Lauf traegt nicht zwei Dateien (${JSON.stringify(lauf)})`);
+    if (!(await hotkeys()).includes('"J"')) throw new Vorbedingung("die Belegung steht nach dem Anwenden nicht in hotkeys.json");
+    await clearNotices(c.cdp);
+    await c.cdp.evaluate(`app.commands.executeCommandById(${q(`${PLUGIN_ID}:undo-last-apply`)}); return { ok: true };`);
+    const d = await warteAufDialog([c.cdp]);
+    if (!d) throw new Vorbedingung("„Undo last apply“ oeffnet keinen Dialog");
+    // Nur die Plugin-Datei zurueckholen: den Schalter der hotkeys.json ausschalten.
+    await c.cdp.evaluate(`
+      for (const b of document.querySelectorAll(".modal-container .modal .checkbox-container")) {
+        if ((b.getAttribute("aria-label") ?? "").includes("hotkeys.json") && b.classList.contains("is-enabled")) b.click();
+      }
+      return { ok: true };
+    `);
+    await sleep(300);
+    const knopf = (await warteAufDialog([c.cdp], 1500))?.info.ctaText ?? "?";
+    if (knopf !== "Restore 1 file") throw new Vorbedingung(`der Dialog holt nicht genau eine Datei (Knopf „${knopf}“)`);
+    await dialogKlick(c.cdp, "cta");
+    await warteAufNotice(c.cdp, "Snapshot restored");
+    await dialogWeg(c.cdp);
+    await sleep(800);
+    const erste = (await leseProbe(c.cdp))?.maxRounds;
+    const hotkeysDazwischen = (await hotkeys()).includes('"J"');
+    const vorab = await c.cdp.evaluate<{ t: string | null }>(`
+      const p = app.vault.configDir + ${q(SNAP_ROOT)} + "/" + ${q(lauf.dir)} + "/files/" + app.vault.configDir + "/hotkeys.json";
+      return { t: (await app.vault.adapter.exists(p)) ? await app.vault.adapter.read(p) : null };
+    `);
+    let zweite = "nicht versucht (Lauf weg)";
+    let zurueck = false;
+    if (vorab.t !== null) {
+      await clearNotices(c.cdp);
+      stelle = await openSettings(c.cdp, c.port);
+      if ((await pollUntil<{ ok: boolean }>(stelle.cdp, `return document.querySelector(".okit-vlist-row") ? { ok: true } : null;`, 5000, 250)) === null) throw new Vorbedingung("die Schnappschuss-Liste hat nach 5 s keine Zeile");
+      const k = await stelle.cdp.evaluate<{ ok: boolean; zeilen: string[] }>(`
+        const rows = Array.from(document.querySelectorAll(".okit-vlist-row"));
+        const r = rows.find((x) => x.textContent.includes(${q(BEIDE)}) && !x.textContent.includes("restore:"));
+        if (r) r.click();
+        return { ok: !!r, zeilen: rows.map((x) => x.textContent.trim().slice(0, 80)) };
+      `);
+      if (!k.ok) throw new Vorbedingung(`keine Zeile des zweiten Laufs in der Liste (${k.zeilen.join(" | ")})`);
+      const d2 = await warteAufDialog(stelle.eigenesFenster ? [c.cdp, stelle.cdp] : [c.cdp]);
+      if (!d2) throw new Vorbedingung("der zweite Zurueckholen-Dialog oeffnet sich nicht");
+      zweite = `„${d2.info.ctaText ?? "?"}“`;
+      await dialogKlick(d2.cdp, "cta");
+      await dialogWeg(d2.cdp);
+      await sleep(800);
+      zurueck = !(await hotkeys()).includes('"J"');
+    }
+    record(pn("P49"), erste === 20 && hotkeysDazwischen && vorab.t === "{}" && zurueck,
+      `nach dem ersten Zurueckholen: maxRounds ${String(erste)}, Belegung noch da ${String(hotkeysDazwischen)}, Vorabstand der hotkeys.json im Lauf: ${vorab.t === null ? "WEG (Lauf ausgeduennt)" : JSON.stringify(vorab.t)} · zweites Zurueckholen ${zweite}, Belegung entfernt ${String(zurueck)}`);
+  } finally {
+    closeSettings(c.cdp, stelle);
+    await c.cdp.evaluate(`
+      const pl = app.plugins.plugins[${q(PLUGIN_ID)}];
+      pl.settings.retention = ${JSON.stringify(alt.r)};
+      const f = app.vault.getAbstractFileByPath(${q(`${BEIDE}.md`)}); if (f) await app.fileManager.trashFile(f);
+      await app.vault.adapter.write(app.vault.configDir + "/hotkeys.json", "{}");
+      return { ok: true };
+    `);
+  }
+}
+
+async function p50(c: Ctx): Promise<void> {
+  let tab = { text: "" };
+  let stelle: SettingsStelle | null = null;
+  try {
+    stelle = await openSettings(c.cdp, c.port);
+    await pollUntil<{ ok: boolean }>(stelle.cdp, `return document.querySelector(".sa-snapshots") ? { ok: true } : null;`, 5000, 250);
+    tab = await stelle.cdp.evaluate<{ text: string }>(`
+      const namen = Array.from(document.querySelectorAll(".setting-item-name")).map((e) => e.textContent.trim());
+      return { text: namen.filter((n) => ["Chat input", "Input position", "Enter sends"].includes(n)).join(", ") };
+    `);
+  } finally { closeSettings(c.cdp, stelle); await schliesseEinstellungen(c.cdp); await warteAufGeschlosseneSettings(c.port); }
+  const setze = (position: string, enter: boolean): Promise<unknown> => c.cdp.evaluate(`
+    const p = app.plugins.plugins[${q(PLUGIN_ID)}];
+    p.settings.chatInputPosition = ${q(position)}; p.settings.enterSends = ${String(enter)};
+    await p.saveSettings(); return { ok: true };
+  `);
+  const lage = (): Promise<{ oben: boolean }> => c.cdp.evaluate<{ oben: boolean }>(`
+    const e = document.querySelector(".okit-chat-composer").getBoundingClientRect(), l = document.querySelector(".okit-chat-log").getBoundingClientRect();
+    return { oben: e.top < l.top };
+  `);
+  const enter = async (frage: string): Promise<{ anfragen: number; feld: string }> => {
+    const vor = c.fake.bodies.length;
+    await c.cdp.evaluate(`
+      const i = document.querySelector(".okit-chat-input");
+      i.focus(); i.value = ${q(frage)}; i.dispatchEvent(new Event("input", { bubbles: true }));
+      i.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true }));
+      return { ok: true };
+    `);
+    await sleep(2500);
+    const feld = await c.cdp.evaluate<{ v: string }>(`return { v: document.querySelector(".okit-chat-input").value };`);
+    return { anfragen: c.fake.bodies.length - vor, feld: feld.v };
+  };
+  try {
+    await setze("bottom", true);
+    await chatVorbereiten(c);
+    const unten = await lage();
+    await setze("top", false);
+    await chatVorbereiten(c);
+    const oben = await lage();
+    const aus = await enter("enter off");
+    await setze("top", true);
+    const an = await enter("enter on");
+    await pollUntil<{ ok: boolean }>(c.cdp, `const s = document.querySelector(".okit-chat-send"); return s && s.textContent === "Send" ? { ok: true } : null;`, 20_000, 300);
+    // Die Fake-Modelle haben keine erkannte Familie (keine Denkstufen): fuer den Befehl ein Modellname, den die Bibliothek als umschaltbar liest.
+    await c.cdp.evaluate(`
+      const p = app.plugins.plugins[${q(PLUGIN_ID)}];
+      p.settings.endpoints = [{ ...p.settings.endpoints[0], model: "google/gemma-4-e4b" }];
+      p.llm.invalidate(); await p.saveSettings();
+      app.workspace.detachLeavesOfType("settings-assistant-chat"); await new Promise((r) => setTimeout(r, 300));
+      app.commands.executeCommandById(${q(`${PLUGIN_ID}:open-chat`)});
+      return { ok: true };
+    `);
+    if (!(await pollUntil<{ ok: boolean }>(c.cdp, `return document.querySelector(".okit-model-bar .okit-thinking-control") ? { ok: true } : null;`, 10_000, 250))) throw new Vorbedingung("die Modellzeile zeigt fuer gemma-4 keine Denk-Steuerung");
+    await sleep(1000);
+    const stand = (): Promise<{ s: string }> => c.cdp.evaluate<{ s: string }>(`
+      const bar = document.querySelector(".okit-model-bar");
+      return { s: bar ? Array.from(bar.querySelectorAll("select")).map((x) => x.value).join(",") + " | " + Array.from(bar.querySelectorAll(".okit-thinking-control, .okit-thinking-control *")).map((x) => x.getAttribute("aria-pressed") ?? x.value ?? "").join(",") : "keine Zeile" };
+    `);
+    const kippe = async (): Promise<{ n: string; s: string }> => {
+      await clearNotices(c.cdp);
+      await c.cdp.evaluate(`app.commands.executeCommandById(${q(`${PLUGIN_ID}:toggle-thinking`)}); return { ok: true };`);
+      await sleep(1200);
+      return { n: (await notices(c.cdp)).trim(), s: (await stand()).s };
+    };
+    const vorher = (await stand()).s;
+    const einmal = await kippe();
+    const zweimal = await kippe();
+    const denken = einmal.n.includes("Thinking level:") && zweimal.n.includes("Thinking level:") && einmal.n !== zweimal.n && einmal.s !== vorher;
+    record(pn("P50"), tab.text === "Chat input, Input position, Enter sends" && !unten.oben && oben.oben && aus.anfragen === 0 && an.anfragen === 1 && denken,
+      `Tab: ${tab.text || "FEHLT"} · Eingabe oben: Vorgabe ${String(unten.oben)}, „Top“ ${String(oben.oben)} · Enter ohne „Enter sends“: ${aus.anfragen} Anfragen, Feld „${aus.feld}“; mit: ${an.anfragen} · Denken: vorher „${vorher}“, „${einmal.n}“ → „${einmal.s}“, „${zweimal.n}“ → „${zweimal.s}“`);
+  } finally { await setze("bottom", true); }
+}
+
+async function p51(c: Ctx): Promise<void> {
+  const apply = `${PLUGIN_ID}:apply-profile`;
+  await resetProbe(c.cdp);
+  await oeffneNotiz(c.cdp, "Profile demo");
+  await chatVorbereiten(c);
+  const fokus = (typ: string): Promise<{ aktiv: string; frei: boolean }> => c.cdp.evaluate<{ aktiv: string; frei: boolean }>(`
+    const leaf = app.workspace.getLeavesOfType(${q(typ)})[0];
+    if (leaf) { await app.workspace.revealLeaf(leaf); app.workspace.setActiveLeaf(leaf, { focus: true }); }
+    await new Promise((r) => setTimeout(r, 400));
+    return { aktiv: app.workspace.activeLeaf?.view.getViewType() ?? "?", frei: app.commands.commands[${q(apply)}]?.checkCallback(true) === true };
+  `);
+  const chat = await fokus("settings-assistant-chat");
+  let titel = "";
+  if (chat.frei) {
+    await c.cdp.evaluate(`app.commands.executeCommandById(${q(apply)}); return { ok: true };`);
+    const d = await warteAufDialog([c.cdp]);
+    titel = d?.info.title ?? "";
+    if (d) { await dialogKlick(d.cdp, "cancel"); await dialogWeg(d.cdp); }
+  }
+  const explorer = await fokus("file-explorer");
+  record(pn("P51"), chat.aktiv === "settings-assistant-chat" && chat.frei && titel !== "" && explorer.aktiv === "file-explorer" && !explorer.frei,
+    `aktiv „${chat.aktiv}“: verfuegbar ${String(chat.frei)}, Dialog „${titel || "FEHLT"}“ · Gegenprobe aktiv „${explorer.aktiv}“: verfuegbar ${String(explorer.frei)}`);
+}
+
 interface DvLauf { block: string; inline: string; geladen: boolean; version: string; js: boolean; inlineJs: boolean; html: string }
 
 /** Marker leeren, Markdown mit dem NACKTEN Renderer in ein angehaengtes Element rendern (so laufen die Prozessoren aller Plugins), Marker lesen.
@@ -2117,7 +2362,7 @@ async function main(): Promise<void> {
         [pn("P1"), p1], [pn("P2"), p2], [pn("P13"), p13], [pn("P7"), p7], [pn("P14"), p14],
         [pn("P3"), p3], [pn("P4"), p4], [pn("P5"), p5], [pn("P11"), p11], [pn("P6"), p6],
         [pn("P9"), p9], [pn("P10"), p10], [pn("P8"), p8p12], [pn("P15"), p15], [pn("P16"), p16], [pn("P17"), p17], [pn("P18"), p18], [pn("P19"), p19], [pn("P20"), p20], [pn("P21"), p21], [pn("P22"), p22], [pn("P23"), p23], [pn("P25"), p25], [pn("P26"), p26],
-        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47],
+        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51],
       ];
       // `--nur P41`: nur dieser Punkt (Mutationsprobe, Wiederholung); die übrigen zählen dann als „nichts gemessen“, die Bilanz ist keine Vollbilanz.
       const nur = args.value("nur");
