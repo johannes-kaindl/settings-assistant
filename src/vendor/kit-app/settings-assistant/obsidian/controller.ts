@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.1, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";

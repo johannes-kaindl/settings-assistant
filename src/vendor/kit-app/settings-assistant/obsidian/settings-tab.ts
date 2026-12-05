@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.1, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster (nicht Aufbau): lingotuner/src/obsidian/settings-tab.ts — Endpunkt-Quelle, Modell, Abschnitt „Anfrage“.
 import { Notice, PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/check-rows-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.1, src/apps/settings-assistant/obsidian/check-rows-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../../../kit/i18n";
 import type { CheckRow, RowStatus } from "../core/reconcile";
 import type { Json } from "../core/types";

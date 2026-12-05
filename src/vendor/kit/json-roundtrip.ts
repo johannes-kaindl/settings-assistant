@@ -24,16 +24,17 @@ function decimalOf(literal: string): { digits: string; exp: number } | null {
 
 /**
  * Does this number literal lose VALUE (not just formatting) when parsed into a
- * JS number and serialized back? Judged against what the rewrite prints and
- * against the double itself:
+ * JS number and serialized back? Judged against what the rewrite prints:
  *
  * - A literal that overflows to ±Infinity, or a non-zero one that underflows to
  *   0, is lossy.
  * - An integer VALUE, however it is written (`9007199254740993`,
- *   `9007199254740993.0`, `9007199254740993e0`), is lossy iff it is neither the
- *   value `JSON.stringify` prints for the double nor the exact value of the
- *   double. So 64-bit ids beyond 2^53 are caught, while what a JavaScript writer
- *   stored itself (`18446744073709552000` for 2^64) is not.
+ *   `9007199254740993.0`, `9007199254740993e0`), is lossy iff it is not the
+ *   value `JSON.stringify` prints for the double. So 64-bit ids beyond 2^53 are
+ *   caught, while what a JavaScript writer stored itself (`18446744073709552000`
+ *   for 2^64) is not. The exact value of a double (`18446744073709551616`) is
+ *   caught too: the rewrite prints other digits, and a reader outside JavaScript
+ *   gets another integer.
  * - A fraction is treated as value-preserving: `1.0` → `1`, `2.50` → `2.5` change
  *   only the format. (Trade-off: an over-precise decimal like
  *   0.123456789012345678 is NOT flagged — rare in real configs, and worth it to
@@ -48,9 +49,7 @@ function literalLosesValue(literal: string): boolean {
   if (n === 0) return true; // underflow
   if (written.exp < 0) return false; // a fraction: format-only (see above)
   const printed = decimalOf(String(Math.abs(n)));
-  if (printed !== null && printed.digits === written.digits && printed.exp === written.exp) return false;
-  // Finite and non-zero, so the value has at most 309 digits.
-  return BigInt(written.digits + "0".repeat(written.exp)) !== BigInt(Math.abs(n));
+  return printed === null || printed.digits !== written.digits || printed.exp !== written.exp;
 }
 
 /**

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.1, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import type { ChatInputPosition } from "../../../kit-obsidian/chat-input-settings";
@@ -64,6 +64,18 @@ function loadShared(raw: unknown): { shared: SharedStored; dropped: string[] } {
   return { shared, dropped };
 }
 
+/** Eingabe des Chat-Fensters: ein fehlender Wert ist die Vorgabe, ein ungültiger auch, wird aber gemeldet (CORE-DATA-01). */
+function loadChatInput(raw: unknown): { input: Pick<SettingsAssistantSettings, "chatInputPosition" | "enterSends">; dropped: string[] } {
+  const r = isObj(raw) ? raw : {};
+  const input = { chatInputPosition: DEFAULT_SETTINGS.chatInputPosition, enterSends: DEFAULT_SETTINGS.enterSends };
+  const dropped: string[] = [];
+  if (r.chatInputPosition === "top" || r.chatInputPosition === "bottom") input.chatInputPosition = r.chatInputPosition;
+  else if (r.chatInputPosition !== undefined) dropped.push("chatInputPosition");
+  if (typeof r.enterSends === "boolean") input.enterSends = r.enterSends;
+  else if (r.enterSends !== undefined) dropped.push("enterSends");
+  return { input, dropped };
+}
+
 /** Werte prüfen, nicht durchreichen; unbekannte Felder bleiben erhalten (Spec § 12). Endpunkt-Zeilen, Wahl und Anfrage-Block liest der
  *  Kit-Baustein `llm-settings`; was er verwirft, steht in `dropped` und wird in `main.ts` gemeldet (CORE-DATA-01).
  *  Migration: das frühere globale Modell `localModel` wandert einmalig in die Endpunkt-Zeilen ohne eigenes Modell. Der Altschlüssel muss
@@ -74,9 +86,10 @@ export function loadSettingsChecked(raw: unknown): { settings: SettingsAssistant
   const { localModel: _legacyModel, ...rest } = merged;
   const { llm, dropped } = loadLlmSettings(raw, { choice: "endpointChoice", legacyModel: "localModel" }, { defaultEndpoints: [] });
   const shared = loadShared(raw);
+  const chat = loadChatInput(raw);
   return {
-    settings: { ...rest, chatInputPosition: merged.chatInputPosition === "top" ? "top" : "bottom", enterSends: merged.enterSends !== false, retention: loadRetention(merged.retention), endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request, shared: shared.shared },
-    dropped: [...dropped, ...shared.dropped],
+    settings: { ...rest, ...chat.input, retention: loadRetention(merged.retention), endpoints: llm.endpoints, endpointChoice: llm.choice, request: llm.request, shared: shared.shared },
+    dropped: [...dropped, ...shared.dropped, ...chat.dropped],
   };
 }
 
