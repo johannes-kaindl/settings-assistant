@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.18.0] — 2026-12-05
+
 ### Added
 
 - Settings **Chat input**: input position (bottom or top) and **Enter sends**.
