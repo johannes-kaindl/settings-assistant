@@ -12,11 +12,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Changed
 
 - Invalid stored values of the chat input settings are reported on load instead of silently replaced.
+- Shared library updated (obsidian-kit 0.130.0, code-kit 0.108.0).
 
 ### Fixed
 
-- A file holding a number that rewriting would change (for example a 64-bit id beyond 2^53) is no longer rewritten: its rows show **not writable**, profiles holding such a number are refused, also over the API and the command line. Affects every release from 0.1.0 to 0.17.0.
-- Restoring only some files of a snapshot no longer lets the cleanup delete that snapshot, which still held the earlier state of the other files. Affects every release from 0.1.0 to 0.17.0.
+- **Data loss:** up to now, writing a plugin's `data.json` or `hotkeys.json` could silently change a large number elsewhere in that file (for example a 64-bit id beyond 2^53). Such a file is no longer rewritten: its rows show **not writable**, and profiles holding such a number are refused, also over the API and the command line. Affects every release from 0.1.0 to 0.17.0; an affected file can be brought back from the snapshot taken before that write, as long as the snapshot still exists.
+- **Data loss:** restoring only some files of a snapshot no longer lets the cleanup delete that snapshot, which still held the earlier state of the other files. Affects every release from 0.1.0 to 0.17.0.
 - **Apply profile in this note…** works while the plugin's own chat has the focus.
 
 ## [0.17.0] — 2026-12-05

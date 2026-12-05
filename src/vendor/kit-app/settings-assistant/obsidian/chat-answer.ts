@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.129.1, src/apps/settings-assistant/obsidian/chat-answer.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.130.0, src/apps/settings-assistant/obsidian/chat-answer.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus src/obsidian/chat-view.ts (renderBlock, renderSent), Welle 26: das Chat-Fenster ist der Kit-Baustein, das hier ist sein `afterAnswer`.
 import { t } from "../../../kit/i18n";
 import type { ChatAnswerEntry } from "../../../kit/chat-history";

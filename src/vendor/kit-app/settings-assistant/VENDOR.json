@@ -1,7 +1,7 @@
 {
   "source": "obsidian-kit",
-  "version": "0.129.1",
-  "sha": "da391b9",
+  "version": "0.130.0",
+  "sha": "b7ed719",
   "vendored": "index.ts, strings.ts, styles.ts, apply-run.ts, chat-ask.ts, chat-context.ts, cli-view.ts, llm-settings.ts, patch.ts, plural.ts, profile.ts, profile-export.ts, profile-fence.ts, profile-note.ts, reconcile.ts, settings.ts, types.ts, write-policy.ts, shared-values.ts, api.ts, apply-modal.ts, apply-service.ts, chat-answer.ts, chat-host.ts, check-rows-view.ts, cli.ts, config-io.ts, controller.ts, export-state.ts, plugin-host.ts, profile-block.ts, restore-modal.ts, settings-tab.ts, snapshots.ts",
   "license": "AGPL-3.0-or-later"
 }
