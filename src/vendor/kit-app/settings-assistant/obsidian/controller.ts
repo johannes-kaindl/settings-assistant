@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";
 import { tn } from "../core/plural";

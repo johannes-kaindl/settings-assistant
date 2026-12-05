@@ -7,8 +7,12 @@ All notable changes to this project are documented here. The format follows [Kee
 ### Added
 - Commands on the Obsidian CLI (Obsidian 1.12.2 or newer): `settings-assistant:status`, `settings-assistant:snapshots`, `settings-assistant:read`, `settings-assistant:plan` (what the profile in a note would change) and `settings-assistant:restore` (what restoring a snapshot would bring back). Nothing is applied or restored from the command line, and secret fields are left out of every answer.
 
+### Security
+- A value that looks like a key (judged by its text, also under a harmless field name) is treated as secret in the profile check: neither the dialog nor the plugin API shows the current or the wanted value, and a profile cannot write it. This also hits prose such as “Bearer authentication”.
+- The protection for rendered chat answers and notes is stricter: an element with more than 1,000 attributes is removed together with its content, and a part that cannot be checked is dropped.
+
 ### Changed
-- Shared library updated (obsidian-kit 0.121.0 with the command-line binding of this plugin, code-kit 0.103.0).
+- Shared library updated (obsidian-kit 0.126.0, code-kit 0.105.0). An error answer at the command line always follows the answer contract (no change is claimed without a path).
 
 ## [0.16.0] — 2026-12-03
 

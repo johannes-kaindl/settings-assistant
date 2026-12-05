@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPlainObject, type Json } from "./types";
 
 export class PatchError extends Error {}

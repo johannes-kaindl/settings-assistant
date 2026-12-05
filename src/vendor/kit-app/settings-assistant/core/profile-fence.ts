@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/core/profile-fence.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/profile-fence.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Einzige Stelle, die `settings-profile`-Zäune erkennt — für das Herausziehen (chat-context) UND das Entfernen aus dem
  *  gerenderten Chat-Text. Der Zaun-Scanner ist `listFences` aus code-kit (`fences`, seit 0.71.0), mit `maxIndent: Infinity`
  *  (beliebiger Einzug, großzügiger als CommonMark) und einem Filter auf `lang === "settings-profile"` (Groß/Klein egal, das

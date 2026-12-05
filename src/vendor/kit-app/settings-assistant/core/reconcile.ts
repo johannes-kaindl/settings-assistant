@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.123.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { noteKey } from "./profile";
-import { isSecretPath, redactFields } from "../../../kit/redact";
+import { isSecretPath, redactFields, redactText, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { deepEqual, getAt, isPlainObject, leaves, sameTarget, type Json, type SettingsProfile, type Target } from "./types";
 import { CURRENT_STAGE, isWritable, type Stage } from "./write-policy";
 
@@ -17,9 +17,10 @@ export function parseTarget(text: string | null): { ok: true; content: Json | nu
   try { return { ok: true, content: JSON.parse(text) as Json }; } catch { return { ok: false }; }
 }
 
-/** Ein Listen-Wert (Blatt) kann Geheimnisse in seinen Elementen tragen (`endpoints[0].secretId`). */
+/** Würde `readSettings` an diesem Wert etwas schwärzen? Dieselben Regeln: geheime Namen (auch in Listen-Elementen, `endpoints[0].secretId`) und die
+ *  Textmuster für Schlüssel in jedem Text, also auch unter harmlosem Namen. Eine solche Zeile ist weder zu sehen noch zu schreiben. */
 function hidesSecret(v: Json | undefined): boolean {
-  return v !== undefined && redactFields(v).redacted.length > 0;
+  return v !== undefined && redactFields(v, { text: SECRET_REDACT_RULES }).redacted.length > 0;
 }
 
 /** Liegt auf dem Weg zu `path` ein vorhandener Wert, der kein Objekt ist? */
@@ -40,7 +41,8 @@ export function reconcile(profile: SettingsProfile, states: readonly TargetState
     const content = parsed.ok ? parsed.content : null;
     for (const { path, value } of leaves(entry.values)) {
       const note = profile.notes[noteKey(target, path)];
-      const base = { target, path, ...(note !== undefined ? { note } : {}) };
+      // Die Notiz ist Freitext und kann den Schlüssel einer anderen Zeile wiederholen.
+      const base = { target, path, ...(note !== undefined ? { note: redactText(note, SECRET_REDACT_RULES).text } : {}) };
       const no = { checked: false, selectable: false };
       const currentRaw = getAt(content, path);
       if (isSecretPath(content, path) || isSecretPath(entry.values, path) || hidesSecret(currentRaw) || hidesSecret(value)) { rows.push({ target, path, status: "secret", ...no }); continue; }
