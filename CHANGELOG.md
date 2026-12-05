@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.18.1] — 2026-12-05
+
 ### Fixed
 
 - Applying changes to a settings file with Windows line endings (CRLF) keeps CRLF. Up to 0.18.0 such a file came back with LF line endings; the values themselves were written correctly.
