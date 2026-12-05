@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Schnappschuss je Lauf: Ablage, Liste, Altläufe, Ausdünnen und Zurückholen kommen aus dem Kit (`run-snapshot`). Hier stehen die Auswahl je Datei (Dialog)
 // und die Regel, dass Plugin-Konfigurationen nur bei abgeschaltetem Plugin geschrieben werden (`io` für `restoreRun`).
 import type { App } from "obsidian";
@@ -6,8 +6,8 @@ import { restoreState, withCycle, type ApplyPorts, type RestoreItem, type Restor
 import { isValidPluginId } from "../core/profile";
 import { isSelfPluginId, isWritable, targetPath } from "../core/write-policy";
 import { OBSIDIAN_FILES, type ObsidianFile, type Target } from "../core/types";
-import { listRuns, restoreRun, startRunSnapshot, type RestoreRunResult, type RunLegacy, type RunSnapshotIo } from "../../../kit-obsidian/run-snapshot";
-import type { RunManifest } from "../../../kit/run-manifest";
+import { listRuns, restoreRun, startRunSnapshot, type CheckedRun, type RestoreRunResult, type RunLegacy, type RunSnapshotIo } from "../../../kit-obsidian/run-snapshot";
+import { RUN_MANIFEST_VERSION, type RunManifest } from "../../../kit/run-manifest";
 import type { GfsPolicy } from "../../../kit/rotation";
 import { errorMessage } from "../../../kit/error-message";
 import { escapeRegExp } from "../../../kit/regexp-escape";
@@ -42,8 +42,8 @@ function configIo(app: App): RunSnapshotIo {
  * `finish` bekommt, was der Lauf hinterlassen hat (`left`, sonst der gesicherte Stand), damit eine fremde Änderung während des Laufs oder an einer
  * übersprungenen Datei nie als Ergebnis des Laufs gilt und „Zurückholen“ nicht still darüberschreibt.
  */
-export async function beginSnapshot(app: App, paths: string[], origin: string, policy: GfsPolicy): Promise<SnapshotHandle> {
-  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, io: configIo(app), policy, origin });
+export async function beginSnapshot(app: App, paths: string[], origin: string, policy: GfsPolicy, opts: { thin?: boolean } = {}): Promise<SnapshotHandle> {
+  const run = await startRunSnapshot(app, { pluginId: PLUGIN_ID, legacy: LEGACY, io: configIo(app), policy, origin, thin: opts.thin });
   await run.capture(paths);
   return {
     dir: run.id.slice(RUN_PREFIX.length),
@@ -65,7 +65,8 @@ export async function runRestore(app: App, dir: string, items: readonly RestoreI
   const paths = todo.map((it) => it.entry.path);
   const failAll = (error: string): RestoreResult[] => [...results, ...paths.map((path): RestoreResult => ({ path, outcome: "error", error }))];
   let handle: SnapshotHandle;
-  try { handle = await ports.beginSnapshot(paths, opts.origin); } catch (e) {
+  // `thin: false`: nach einem Zurückholen einzelner Dateien braucht der Quelllauf die Vorabstände der übrigen noch; ausgedünnt wird beim nächsten Anwenden.
+  try { handle = await ports.beginSnapshot(paths, opts.origin, { thin: false }); } catch (e) {
     return { snapshotDir: null, results: failAll(`snapshot: ${errorMessage(e)}`) };
   }
   const cycled = (path: string, fn: () => Promise<void>): Promise<void> => {
@@ -82,7 +83,8 @@ export async function runRestore(app: App, dir: string, items: readonly RestoreI
   let run: RestoreRunResult;
   try {
     // `force` nur für die vom Menschen angehakten Dateien: ändert sich eine andere seit dem Dialog, lehnt das Kit sie ab, statt sie zu überschreiben.
-    run = await restoreRun(app, { pluginId: PLUGIN_ID, legacy: LEGACY, id: `${RUN_PREFIX}${dir}`, io, only: paths, force: paths.filter((p) => force.has(p)), stopOnError: true });
+    // `checked`: geschrieben wird, was geprüft und im Dialog gezeigt wurde; Manifest und Vorabstände liest das Kit nicht neu (ein Tausch bei offenem Dialog wirkt nicht).
+    run = await restoreRun(app, { pluginId: PLUGIN_ID, legacy: LEGACY, id: `${RUN_PREFIX}${dir}`, io, only: paths, force: paths.filter((p) => force.has(p)), stopOnError: true, checked: checkedRun(todo, opts.origin), allowPath: (p) => isSettingsFile(app.vault.configDir, p) });
     for (const path of run.restored) left.set(path, await ports.read(path));
   } catch (e) {
     await handle.finish(left);
@@ -118,6 +120,18 @@ function targetFromPath(configDir: string, path: string): Target | null {
   return (OBSIDIAN_FILES as readonly string[]).includes(file) ? { kind: "obsidian", file: file as ObsidianFile } : null;
 }
 
+/** Die eine Regel für Orte, die dieses Plugin beschreibt: eine Plugin-`data.json` oder eine bekannte Obsidian-Datei, nie die eigene. */
+function isSettingsFile(configDir: string, path: string): boolean {
+  const target = targetFromPath(configDir, path);
+  return target !== null && isWritable(target) && targetPath(target, configDir) === path;
+}
+
+function checkedRun(items: readonly RestoreItem[], origin: string): CheckedRun {
+  const saved = new Map<string, string>();
+  for (const it of items) if (it.entry.saved !== null && it.savedText !== null) saved.set(it.entry.saved, it.savedText);
+  return { manifest: { version: RUN_MANIFEST_VERSION, at: new Date(0).toISOString(), origin, entries: items.map((it) => it.entry) }, saved };
+}
+
 export async function loadRestoreItems(app: App, dir: string): Promise<RestoreItem[]> {
   const run = (await listSnapshots(app)).find((s) => s.dir === dir);
   if (!run) return [];
@@ -125,7 +139,7 @@ export async function loadRestoreItems(app: App, dir: string): Promise<RestoreIt
   for (const entry of run.manifest.entries) {
     const target = targetFromPath(app.vault.configDir, entry.path);
     // Das Manifest ist Dateiinhalt, also Eingabe: der Pfad muss exakt aus dem Target rückrechenbar sein.
-    if (!target || !isWritable(target) || targetPath(target, app.vault.configDir) !== entry.path) continue;
+    if (!target || !isSettingsFile(app.vault.configDir, entry.path)) continue;
     // Verschobene Dateien schreibt dieses Plugin nie; ein Eintrag mit Vorstand, aber ohne gesicherte Datei hieße „löschen“.
     if (entry.movedFrom !== undefined || (entry.existed && entry.saved === null)) continue;
     const savedText = entry.saved === null ? null : await app.vault.adapter.read(`${snapshotRoot(app)}/${dir}/${entry.saved}`);
@@ -143,6 +157,6 @@ export function makePorts(app: App, policy: GfsPolicy): ApplyPorts {
     isEnabled: (id) => isPluginEnabled(app, id),
     disable: (id) => disablePlugin(app, id),
     enable: (id) => enablePlugin(app, id),
-    beginSnapshot: (paths, origin) => beginSnapshot(app, paths, origin, policy),
+    beginSnapshot: (paths, origin, opts) => beginSnapshot(app, paths, origin, policy, opts),
   };
 }

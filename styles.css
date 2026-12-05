@@ -13,6 +13,7 @@
 .sa-row.is-same .sa-row-icon { color: var(--text-success); }
 .sa-row.is-not-installed .sa-row-icon,
 .sa-row.is-unreadable .sa-row-icon,
+.sa-row.is-number-loss .sa-row-icon,
 .sa-row.is-shape-conflict .sa-row-icon { color: var(--text-warning); }
 .sa-row-path { font-family: var(--font-monospace); font-size: var(--font-ui-small); word-break: break-all; }
 .sa-row-status { color: var(--text-muted); font-size: var(--font-ui-smaller); }

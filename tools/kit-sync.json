@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.126.0"
+      "ref": "ed89d562"
     },
     "code-kit": {
-      "ref": "0.105.0"
+      "ref": "641187b3213a1259da65e8a8ada20e16b3658727"
     }
   },
   "targets": [
@@ -73,7 +73,12 @@
         "fnv1a",
         "run-manifest",
         "bytes-equal",
-        "cli-contract"
+        "cli-contract",
+        "json-roundtrip",
+        "fold-case",
+        "sha256",
+        "text-window",
+        "debounce"
       ]
     },
     {
@@ -87,7 +92,12 @@
         "override-guard",
         "tool-provider",
         "filename-sanitizer-source",
-        "llm-settings"
+        "llm-settings",
+        "vault-write-guard",
+        "vault-path",
+        "shared-settings",
+        "block-writer",
+        "note-edit"
       ],
       "rewrite": [
         [
@@ -159,7 +169,12 @@
         "sidebar-view",
         "run-snapshot",
         "file-snapshot",
-        "cli-actions"
+        "cli-actions",
+        "run-restore-modal",
+        "snapshot-strings",
+        "chat-input-settings",
+        "main-markdown-view",
+        "write-ports"
       ],
       "rewrite": [
         [
@@ -220,7 +235,8 @@
         "reconcile",
         "settings",
         "types",
-        "write-policy"
+        "write-policy",
+        "shared-values"
       ],
       "rewrite": [
         [

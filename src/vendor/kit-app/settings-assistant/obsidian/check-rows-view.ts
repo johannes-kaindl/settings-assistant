@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/check-rows-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/check-rows-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { t } from "../../../kit/i18n";
 import type { CheckRow, RowStatus } from "../core/reconcile";
 import type { Json } from "../core/types";
@@ -6,7 +6,7 @@ import type { Json } from "../core/types";
 /** Symbol nur als Zusatz neben dem Text (aria-hidden), nie allein. */
 const SYMBOL: Record<RowStatus, string> = {
   change: "→", same: "✓", "missing-key": "+", "not-installed": "⚠",
-  unreadable: "⚠", "shape-conflict": "⚠", secret: "🔒", "read-only": "👁",
+  unreadable: "⚠", "shape-conflict": "⚠", secret: "🔒", "read-only": "👁", "number-loss": "⚠",
 };
 
 export interface CheckRowsOptions {

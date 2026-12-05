@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPlainObject, type Json } from "./types";
+import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 
 export class PatchError extends Error {}
 
@@ -16,6 +17,8 @@ function indentOf(text: string): string {
 // sortiert JavaScript in Objekten nach vorn. Betrifft Obsidian-Einstellungen nach heutigem Bestand nicht.
 export function applyRows(originalText: string | null, rows: ReadonlyArray<{ path: readonly string[]; desired: Json }>): string {
   const root: Json = originalText === null ? {} : (JSON.parse(originalText) as Json);
+  // Die Datei gehört einem anderen: Ein Neuschreiben würde Zahlen jenseits von 2^53 oder überlaufende Literale still verändern.
+  if (originalText !== null && hasNumberRoundtripLoss(originalText)) throw new PatchError("number-loss");
   if (!isPlainObject(root)) throw new PatchError("root-not-object");
   for (const row of rows) {
     if (row.path.length === 0) throw new PatchError("empty-path");

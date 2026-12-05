@@ -1,4 +1,6 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
+import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";
 import { tn } from "../core/plural";
@@ -15,6 +17,7 @@ import { loadSettings, loadSettingsChecked, type SettingsAssistantSettings } fro
 import { applyLlmPatch, toLlmSettings } from "../core/llm-settings";
 import { ApplyService } from "./apply-service";
 import { createSettingsAssistantApi, type SettingsAssistantApi } from "./api";
+import { createSharedValues, type SharedValues } from "../core/shared-values";
 import { openPluginSettings } from "../../../kit-obsidian/plugin-settings";
 import { renderProfileBlock } from "./profile-block";
 import { CHAT_MODE, SettingsAssistantSettingTab } from "./settings-tab";
@@ -42,6 +45,8 @@ export class SettingsAssistantController {
   /** Was beim Anmelden der Befehle am Obsidian-CLI herauskam (ohne die API: `available: false`). */
   cli!: CliRegistration;
   private unsubscribeManager: () => void = () => {};
+  /** Gemeinsame Werte für andere Plugins; erst nach dem Laden der Einstellungen gebaut. */
+  private shared: SharedValues | null = null;
   private settingTab: SettingsAssistantSettingTab | null = null;
   /** Verlauf und Plugin-Auswahl des Chats: nur im Speicher, überleben das Schließen und Öffnen der Ansicht. */
   private readonly chatState = newChatState();
@@ -99,7 +104,9 @@ export class SettingsAssistantController {
       onError: (message) => { new Notice(message); },
     });
     this.applyService = new ApplyService(this.app, () => this.settings);
-    this.api = createSettingsAssistantApi({ app: this.app, service: this.applyService });
+    this.shared = createSharedValues(() => this.settings.shared, { setTimeout: (fn: () => void, ms: number) => window.setTimeout(fn, ms), clearTimeout: (id: number) => { window.clearTimeout(id); } },
+      (e) => { console.warn("settings-assistant: a listener of a shared value failed", errorMessage(e)); });
+    this.api = createSettingsAssistantApi({ app: this.app, service: this.applyService, shared: this.shared });
     this.plugin.registerMarkdownCodeBlockProcessor("settings-profile", (src, el, ctx) =>
       renderProfileBlock(el, src, { service: this.applyService, sourcePath: ctx.sourcePath, openPluginSettings: (id) => { openPluginSettings(this.app, id); } }));
 
@@ -154,8 +161,11 @@ export class SettingsAssistantController {
           lockedLevel: thinkingLevelTexts(getLang()).lockedLevel,
         },
       },
+      input: { enterSends: () => this.settings.enterSends, position: () => this.settings.chatInputPosition },
       now: () => new Date(),
     }));
+    // „Denken umschalten“ (Kit, E4): wirkt auf die Modellzeile des offenen Chat-Fensters.
+    registerThinkingCommand(this.plugin, () => this.chatView()?.thinkingBar(), { strings: { lang: getLang() } });
     this.plugin.addCommand({
       id: "new-chat",
       name: t("cmd.newChat"),
@@ -187,7 +197,7 @@ export class SettingsAssistantController {
       id: "apply-profile",
       name: t("cmd.apply"),
       checkCallback: (checking) => {
-        const view = this.app.workspace.getActiveViewOfType(MarkdownView);
+        const view = this.commandView();
         if (view === null || view.file === null) return false;
         const profile = profileAt(view.getViewData(), view.getMode() === "source" ? view.editor.getCursor().line : null);
         if (profile === null) return false;
@@ -217,6 +227,15 @@ export class SettingsAssistantController {
   /** Alle offenen Chat-Ansichten neu auflösen (Endpunkt, Modell oder Denkstufe geändert); `models`: auch die Modell-Liste neu laden. */
   async refreshChatViews(opts: { models?: boolean } = {}): Promise<void> {
     await refreshChatViews(this.app.workspace.getLeavesOfType(VIEW_TYPE_SA_CHAT), opts);
+  }
+
+  /** Die Notiz eines Befehls: die aktive Markdown-Ansicht. Hat der eigene Chat den Fokus (frisch geöffnet oder eben bedient), gilt die Notiz im Hauptbereich;
+   *  sonst nähme das Öffnen des Chats dem Befehl die Notiz. Jede andere Ansicht mit Fokus bleibt „keine Notiz“. */
+  private commandView(): MarkdownView | null {
+    const active = this.app.workspace.getActiveViewOfType(MarkdownView);
+    if (active !== null) return active;
+    if (this.app.workspace.getActiveViewOfType(SettingsChatHost) === null) return null;
+    return mainMarkdownView(this.app)?.view ?? null;
   }
 
   /** Die offene Chat-Ansicht (die erste), sonst `null`: die Befehle „Start new chat“ und „Open past chats…“ gibt es nur, solange sie offen ist. */
@@ -256,9 +275,13 @@ export class SettingsAssistantController {
 
   stop(): void {
     this.unsubscribeManager();
+    this.shared?.dispose();
   }
 
-  async saveSettings(): Promise<void> { await this.plugin.saveData(this.settings); }
+  async saveSettings(): Promise<void> {
+    this.shared?.changed();
+    await this.plugin.saveData(this.settings);
+  }
 
   async saveRequestSettings(next: RequestSettings): Promise<void> {
     this.settings.request = next;

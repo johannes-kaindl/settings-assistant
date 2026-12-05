@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { ApplyReport, RowOutcome } from "../core/apply-run";
 import { isValidPluginId, parseProfile } from "../core/profile";
@@ -11,6 +11,7 @@ import type { ProviderCallOptions, ProviderConfirmPreview, ProviderResult, ToolL
 import { readConfig } from "./config-io";
 import { isInstalled } from "./plugin-host";
 import { snapshotRoot } from "./snapshots";
+import type { SharedValues } from "../core/shared-values";
 
 /** Typen für Konsumenten: kopieren, nicht importieren (docs/API.md). */
 export interface ApiCheckRow { target: string; path: string; status: RowStatus; current?: Json; desired?: Json; note?: string }
@@ -31,6 +32,10 @@ export interface SettingsAssistantApi {
   execute(name: string, args: unknown): Promise<unknown>;
   /** Werkzeugvertrag der Bibliothek: ein Schritt, Fehler sind Werte. Schreibend nur nach `opts.confirm` UND dem eigenen Diff-Dialog. */
   executeTool(name: string, args: Record<string, unknown>, opts?: ProviderCallOptions): Promise<ProviderResult>;
+  /** Gemeinsame Werte (Kit `pure/shared-settings`): nur lesen, ohne Dialog, nur die Schlüssel der Positivliste (`themesFolder`), nie Geheimnisse; `null` sonst oder wenn nicht gesetzt. */
+  getShared(key: string): string | null;
+  /** Ruft `cb` nach jeder Änderung eines gemeinsamen Werts; gibt die Abmeldung zurück. Ein Schlüssel außerhalb der Positivliste wird nie gemeldet. */
+  onSharedChange(key: string, cb: (value: string | null) => void): () => void;
 }
 
 /** Der Teil des ApplyService, den die API braucht. `applyInteractive` öffnet immer den eigenen Dialog. */
@@ -51,7 +56,8 @@ export function sanitizeOrigin(origin: unknown): string {
   return `api:${origin}`;
 }
 
-/** Profil als Objekt oder JSON-Text; nur der Fehlercode verlässt das Plugin, nie `detail`. */
+/** Profil als Objekt oder JSON-Text; nur der Fehlercode verlässt das Plugin, nie `detail`. Die Zahlenwache (`number-loss`) greift nur am Text: In einem Objekt ist eine Zahl
+ *  jenseits von 2^53 schon beim Aufrufer gerundet; wer solche Werte reicht, reicht JSON-Text. */
 function toProfile(input: unknown): { ok: true; profile: SettingsProfile } | ApiError {
   let text: string;
   if (typeof input === "string") text = input;
@@ -92,8 +98,8 @@ function toApiResult(report: ApplyReport): ApiApplyResult {
 
 const FILE_PARAM = { type: "string", enum: [...OBSIDIAN_FILES], description: "Obsidian config file (secrets are redacted)" };
 
-export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiService }): SettingsAssistantApi {
-  const { app, service } = deps;
+export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiService; shared: SharedValues }): SettingsAssistantApi {
+  const { app, service, shared } = deps;
 
   const status = (): ReturnType<SettingsAssistantApi["status"]> => ({
     busy: service.busy,
@@ -239,5 +245,8 @@ export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiSe
     } catch { return failed(say(opts, "The tool failed.", "Das Werkzeug ist fehlgeschlagen.")); }
   }
 
-  return { apiVersion: 1, version: 1, status, readSettings, planProfile, applyProfile, tools, execute, executeTool };
+  const getShared = (key: string): string | null => shared.get(key);
+  const onSharedChange = (key: string, cb: (value: string | null) => void): (() => void) => shared.subscribe(key, cb);
+
+  return { apiVersion: 1, version: 1, status, readSettings, planProfile, applyProfile, tools, execute, executeTool, getShared, onSharedChange };
 }

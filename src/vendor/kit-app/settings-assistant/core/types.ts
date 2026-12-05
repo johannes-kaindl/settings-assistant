@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/types.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/types.ts
 import { isPlainObject as kitIsPlainObject } from "../../../kit/settings_schema";
 

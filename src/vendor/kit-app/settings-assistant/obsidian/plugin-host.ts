@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/plugin-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // uebernommen aus anysource-sideloader/src/obsidian/installer.ts (PluginManager, pluginManager), 2026-10-03
 // Angepasst: „aktiv“ = geladen ODER gespeichert (Spec § 12), Selbstschutz, kein loadManifests.
 import type { App } from "obsidian";

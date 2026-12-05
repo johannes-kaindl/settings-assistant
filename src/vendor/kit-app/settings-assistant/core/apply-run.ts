@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/apply-run.ts
 import { applyRows } from "./patch";
 import { parseTarget, type CheckRow } from "./reconcile";
 import { deepEqual, getAt, sameTarget, type Json, type Target } from "./types";
 import { isWritable, targetPath } from "./write-policy";
 import { errorMessage } from "../../../kit/error-message";
+import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 import { planRunRestore, type RunEntry } from "../../../kit/run-manifest";
 
 /** `dir`: Ordner des Laufs unterhalb von `<configDir>/plugins/settings-assistant/snapshots/`.
@@ -18,9 +19,10 @@ export interface ApplyPorts {
   isEnabled(pluginId: string): boolean;
   disable(pluginId: string): Promise<void>;
   enable(pluginId: string): Promise<void>;
-  beginSnapshot(paths: string[], origin: string): Promise<SnapshotHandle>;
+  /** `thin: false`: `finish` dünnt nicht aus (Sicherung vor einem Zurückholen, sonst fiele womöglich der Lauf, aus dem gerade zurückgeholt wird). */
+  beginSnapshot(paths: string[], origin: string, opts?: { thin?: boolean }): Promise<SnapshotHandle>;
 }
-export type RowOutcome = "written" | "corrected" | "skipped" | "changed-meanwhile" | "error";
+export type RowOutcome = "written" | "corrected" | "skipped" | "changed-meanwhile" | "number-loss" | "error";
 export interface RowResult { row: CheckRow; outcome: RowOutcome; actual?: Json; error?: string }
 export interface ApplyReport { origin: string; snapshotDir: string | null; results: RowResult[]; stopped: boolean }
 
@@ -66,12 +68,14 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
         const parsed = parseTarget(text);
         if (!parsed.ok) throw new Error("unreadable");
         const drifted = g.items.some((row) => !deepEqual(getAt(parsed.content, row.path), row.current));
-        if (drifted) return null;
+        if (drifted) return "changed-meanwhile" as const;
+        // Wie die Drift kein Fehler des Laufs: Die Datei wird nicht angefasst, die übrigen werden geschrieben.
+        if (text !== null && hasNumberRoundtripLoss(text)) return "number-loss" as const;
         const next = applyRows(text, g.items.map((row) => ({ path: row.path, desired: row.desired as Json })));
         await ports.write(path, next);
-        return next;
+        return "written" as const;
       });
-      if (written === null) { for (const row of g.items) results.push({ row, outcome: "changed-meanwhile" }); continue; }
+      if (written !== "written") { for (const row of g.items) results.push({ row, outcome: written }); continue; }
       const after = await ports.read(path);
       left.set(path, after);
       const back = parseTarget(after);

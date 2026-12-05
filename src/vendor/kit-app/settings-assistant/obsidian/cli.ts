@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
@@ -101,7 +101,7 @@ function pickBlock(text: string, wanted: number | null, note: string): { number:
 
 const STATUS_TEXT: Record<RowStatus, string> = {
   change: "would change", same: "already matches", "missing-key": "key would be added", "not-installed": "plugin not installed", unreadable: "settings file unreadable",
-  "shape-conflict": "shape conflict", secret: "secret, left out", "read-only": "read-only",
+  "shape-conflict": "shape conflict", secret: "secret, left out", "read-only": "read-only", "number-loss": "file holds a number that cannot be rewritten",
 };
 
 function rowLine(r: CliRowIn): string {
@@ -127,7 +127,7 @@ async function plan(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   const n = (s: RowStatus): number => shown.filter((r) => r.status === s).length;
   const counts = {
     change: n("change"), missing_key: n("missing-key"), same: n("same"), not_installed: n("not-installed"), unreadable: n("unreadable"),
-    shape_conflict: n("shape-conflict"), secret: n("secret"), read_only: n("read-only"),
+    shape_conflict: n("shape-conflict"), secret: n("secret"), read_only: n("read-only"), number_loss: n("number-loss"),
   };
   // Nur aus den gezeigten Zeilen: ein Plugin, das allein wegen einer Geheimzeile neu lüde, verriete deren Vergleich.
   const reloads = ctl.applyService.willReload(checked.filter((r, i) => shown[i]?.selectable === true).map((r) => r.target));

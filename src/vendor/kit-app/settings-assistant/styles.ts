@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Eigene Regeln von Settings Assistant (Präfix `sa-`, nur Theme-Variablen, UI-STANDARD §3). Das Plugin schreibt den Text in seine `styles.css`, vor die Kit-Bausteine. Reines Literal. */
 export const SETTINGS_ASSISTANT_CSS = `
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Praefix sa-. Kein !important. */
@@ -14,6 +14,7 @@ export const SETTINGS_ASSISTANT_CSS = `
 .sa-row.is-same .sa-row-icon { color: var(--text-success); }
 .sa-row.is-not-installed .sa-row-icon,
 .sa-row.is-unreadable .sa-row-icon,
+.sa-row.is-number-loss .sa-row-icon,
 .sa-row.is-shape-conflict .sa-row-icon { color: var(--text-warning); }
 .sa-row-path { font-family: var(--font-monospace); font-size: var(--font-ui-small); word-break: break-all; }
 .sa-row-status { color: var(--text-muted); font-size: var(--font-ui-smaller); }

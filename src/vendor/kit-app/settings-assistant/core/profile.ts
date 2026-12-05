@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/profile.ts
 import { isValidPluginId } from "../../../kit/plugin-id";
 import { OBSIDIAN_FILES, isPlainObject, targetKey, type Json, type ObsidianFile, type ProfileEntry, type SettingsProfile, type Target } from "./types";
 import { errorMessage } from "../../../kit/error-message";
+import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 
 export const PROFILE_VERSION = 1;
 /** Einzige Stelle für die Plugin-ID-Prüfung: die Pfadsicherheits-Prüfung des Kits (`obsidian-kit` `pure/plugin-id`).
@@ -17,6 +18,7 @@ export { isValidPluginId } from "../../../kit/plugin-id";
 export type ProfileError =
   | { code: "invalid-json"; detail: string }
   | { code: "not-object" }
+  | { code: "number-loss" }
   | { code: "missing-version" }
   | { code: "bad-version"; version: unknown }
   | { code: "future-version"; version: number }
@@ -32,6 +34,8 @@ export function parseProfile(text: string): ParseResult {
     return fail({ code: "invalid-json", detail: errorMessage(e) });
   }
   if (!isPlainObject(raw)) return fail({ code: "not-object" });
+  // Ein gerundeter Wert ginge sonst so in eine fremde Einstellungsdatei.
+  if (hasNumberRoundtripLoss(text)) return fail({ code: "number-loss" });
   if (!("version" in raw)) return fail({ code: "missing-version" });
   const v = raw.version;
   if (typeof v !== "number" || !Number.isInteger(v) || v < 1) return fail({ code: "bad-version", version: v });

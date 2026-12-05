@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.126.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.129.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { noteKey } from "./profile";
+import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 import { isSecretPath, redactFields, redactText, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { deepEqual, getAt, isPlainObject, leaves, sameTarget, type Json, type SettingsProfile, type Target } from "./types";
 import { CURRENT_STAGE, isWritable, type Stage } from "./write-policy";
 
-export type RowStatus = "change" | "same" | "missing-key" | "not-installed" | "unreadable" | "shape-conflict" | "secret" | "read-only";
+export type RowStatus = "change" | "same" | "missing-key" | "not-installed" | "unreadable" | "shape-conflict" | "secret" | "read-only" | "number-loss";
 export interface CheckRow {
   target: Target; path: string[]; status: RowStatus;
   current?: Json; desired?: Json; note?: string;
@@ -39,6 +40,7 @@ export function reconcile(profile: SettingsProfile, states: readonly TargetState
     const state = states.find((s) => sameTarget(s.target, target)) ?? { target, installed: target.kind === "obsidian", text: null };
     const parsed = parseTarget(state.text);
     const content = parsed.ok ? parsed.content : null;
+    const lossy = parsed.ok && state.text !== null && hasNumberRoundtripLoss(state.text);
     for (const { path, value } of leaves(entry.values)) {
       const note = profile.notes[noteKey(target, path)];
       // Die Notiz ist Freitext und kann den Schlüssel einer anderen Zeile wiederholen.
@@ -51,8 +53,10 @@ export function reconcile(profile: SettingsProfile, states: readonly TargetState
       const current = currentRaw;
       if (!isWritable(target, stage)) { rows.push({ ...base, status: "read-only", ...(current !== undefined ? { current } : {}), desired: value, ...no }); continue; }
       if (hasShapeConflict(content, path)) { rows.push({ ...base, status: "shape-conflict", desired: value, ...no }); continue; }
+      if (current !== undefined && deepEqual(current, value)) { rows.push({ ...base, status: "same", current, desired: value, ...no }); continue; }
+      // Schreiben hieße die Datei neu serialisieren; mit solchen Zahlen darin wird sie nur gelesen.
+      if (lossy) { rows.push({ ...base, status: "number-loss", ...(current !== undefined ? { current } : {}), desired: value, ...no }); continue; }
       if (current === undefined) { rows.push({ ...base, status: "missing-key", desired: value, checked: false, selectable: true }); continue; }
-      if (deepEqual(current, value)) { rows.push({ ...base, status: "same", current, desired: value, ...no }); continue; }
       rows.push({ ...base, status: "change", current, desired: value, checked: true, selectable: true });
     }
   }
