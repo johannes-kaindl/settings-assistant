@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/settings-assistant/core/shared-values.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/core/shared-values.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { debounced, type DebounceTimers } from "../../../kit/debounce";
 import { cleanSharedValue, isSharedSettingKey, SHARED_SETTING_KEYS, type SharedSettingKey } from "../../../kit/shared-settings";
 

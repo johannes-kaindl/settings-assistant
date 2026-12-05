@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- Applying changes to a settings file with Windows line endings (CRLF) keeps CRLF. Up to 0.18.0 such a file came back with LF line endings; the values themselves were written correctly.
+
+### Changed
+
+- Shared library updated (obsidian-kit 0.132.0, code-kit 0.112.0).
+
 ## [0.18.0] — 2026-12-05
 
 ### Added

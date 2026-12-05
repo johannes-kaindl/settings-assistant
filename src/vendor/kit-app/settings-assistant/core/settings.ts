@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import type { ChatInputPosition } from "../../../kit-obsidian/chat-input-settings";

@@ -1,17 +1,11 @@
-// vendored from obsidian-kit@0.130.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPlainObject, type Json } from "./types";
+import { detectJsonIndent } from "../../../kit/json-indent";
 import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 
 export class PatchError extends Error {}
 
 const FORBIDDEN_SEGMENTS: ReadonlySet<string> = new Set(["__proto__", "constructor", "prototype"]);
-
-/** Einrückung der Datei: "" = kompakt (einzeilig), sonst die erste Einrückung vor einem Schlüssel. */
-function indentOf(text: string): string {
-  if (!text.trimEnd().includes("\n")) return "";
-  const m = /^([ \t]+)"/m.exec(text);
-  return m?.[1] ?? "  ";
-}
 
 // Bekannte Grenze (nicht reparieren): Schlüssel, die wie ganze Zahlen aussehen ("10"),
 // sortiert JavaScript in Objekten nach vorn. Betrifft Obsidian-Einstellungen nach heutigem Bestand nicht.
@@ -33,7 +27,9 @@ export function applyRows(originalText: string | null, rows: ReadonlyArray<{ pat
     }
     obj[row.path[row.path.length - 1] ?? ""] = structuredClone(row.desired);
   }
-  const indent = originalText === null ? "  " : indentOf(originalText);
+  const indent = originalText === null ? "  " : detectJsonIndent(originalText);
+  // Zeilenenden der Datei bewahren. `JSON.stringify` setzt nur zwischen den Zeilen "\n"; Umbrüche in Werten stehen maskiert darin.
+  const eol = originalText !== null && originalText.includes("\r\n") ? "\r\n" : "\n";
   const trailing = originalText !== null && originalText.endsWith("\n") ? "\n" : "";
-  return JSON.stringify(root, null, indent) + trailing;
+  return (JSON.stringify(root, null, indent) + trailing).replace(/\n/g, eol);
 }

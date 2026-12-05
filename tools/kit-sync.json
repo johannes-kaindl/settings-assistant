@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.130.0"
+      "ref": "0.132.0"
     },
     "code-kit": {
-      "ref": "0.108.0"
+      "ref": "0.112.0"
     }
   },
   "targets": [
@@ -78,6 +78,9 @@
         "fold-case",
         "sha256",
         "text-window",
+        "text-clip",
+        "json-indent",
+        "fence-body",
         "debounce"
       ]
     },
@@ -97,7 +100,8 @@
         "vault-path",
         "shared-settings",
         "block-writer",
-        "note-edit"
+        "note-edit",
+        "link-retarget"
       ],
       "rewrite": [
         [

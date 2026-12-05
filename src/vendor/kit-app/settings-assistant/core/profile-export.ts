@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.130.0, src/apps/settings-assistant/core/profile-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/core/profile-export.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPlainObject, type SettingsProfile } from "./types";
 import { isValidPluginId } from "./profile";
 import { isSelfPluginId } from "./write-policy";
