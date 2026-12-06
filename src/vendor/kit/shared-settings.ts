@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.132.0, src/pure/shared-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/pure/shared-settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isRecord } from "./is-record";
+import { OUTPUT_DESTINATIONS } from "./output-target";
 import { normalizeVaultDir } from "./vault-path";
 
 /** Einstellungen, die mehrere Plugins gleich tragen und deshalb an **einer** Stelle stehen: beim Plugin `settings-assistant`. Baustein 8 der Theme-Quelle (Runde C, Welle 42).
@@ -12,7 +13,8 @@ import { normalizeVaultDir } from "./vault-path";
 
 export const SHARED_SETTINGS_PROVIDER_ID = "settings-assistant";
 
-export const SHARED_SETTING_KEYS = ["themesFolder"] as const;
+/** `themesFolder`: Ordner mit Theme-Dateien. `outputDestination` (Werte {@link OUTPUT_DESTINATIONS}) und `outputFolder`: Ziel der Ausgabe der Export-Plugins (Welle 42), gelesen mit `obsidian/output-destination-setting`. */
+export const SHARED_SETTING_KEYS = ["themesFolder", "outputDestination", "outputFolder"] as const;
 export type SharedSettingKey = (typeof SHARED_SETTING_KEYS)[number];
 
 /** Die lesende Hälfte der API des Anbieters. */
@@ -45,6 +47,8 @@ function cleanFolder(value: string): string | null {
 export function cleanSharedValue(key: SharedSettingKey, value: unknown): string | null {
   if (typeof value !== "string" || value.length > MAX_VALUE) return null;
   switch (key) {
-    case "themesFolder": return cleanFolder(value);
+    case "themesFolder":
+    case "outputFolder": return cleanFolder(value);
+    case "outputDestination": return (OUTPUT_DESTINATIONS as readonly string[]).includes(value) ? value : null;
   }
 }

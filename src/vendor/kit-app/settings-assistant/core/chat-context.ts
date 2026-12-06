@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/core/chat-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/core/chat-context.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { parseProfile, type ParseResult } from "./profile";
 import { findProfileFences } from "./profile-fence";
 import type { ChatHistory } from "../../../kit/chat-history";

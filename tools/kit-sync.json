@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.132.0"
+      "ref": "0.135.0"
     },
     "code-kit": {
-      "ref": "0.112.0"
+      "ref": "0.115.0"
     }
   },
   "targets": [
@@ -101,7 +101,8 @@
         "shared-settings",
         "block-writer",
         "note-edit",
-        "link-retarget"
+        "link-retarget",
+        "output-target"
       ],
       "rewrite": [
         [
@@ -178,7 +179,11 @@
         "snapshot-strings",
         "chat-input-settings",
         "main-markdown-view",
-        "write-ports"
+        "write-ports",
+        "output-destination-setting",
+        "setting-status",
+        "settings-overview",
+        "shared-settings"
       ],
       "rewrite": [
         [

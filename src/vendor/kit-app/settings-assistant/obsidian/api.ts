@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { ApplyReport, RowOutcome } from "../core/apply-run";
 import { isValidPluginId, parseProfile } from "../core/profile";
@@ -32,7 +32,7 @@ export interface SettingsAssistantApi {
   execute(name: string, args: unknown): Promise<unknown>;
   /** Werkzeugvertrag der Bibliothek: ein Schritt, Fehler sind Werte. Schreibend nur nach `opts.confirm` UND dem eigenen Diff-Dialog. */
   executeTool(name: string, args: Record<string, unknown>, opts?: ProviderCallOptions): Promise<ProviderResult>;
-  /** Gemeinsame Werte (Kit `pure/shared-settings`): nur lesen, ohne Dialog, nur die Schlüssel der Positivliste (`themesFolder`), nie Geheimnisse; `null` sonst oder wenn nicht gesetzt. */
+  /** Gemeinsame Werte (Kit `pure/shared-settings`): nur lesen, ohne Dialog, nur die Schlüssel der Positivliste (`SHARED_SETTING_KEYS`: Themen-Ordner, Ausgabeziel, Ausgabeordner), nie Geheimnisse; `null` sonst oder wenn nicht gesetzt. */
   getShared(key: string): string | null;
   /** Ruft `cb` nach jeder Änderung eines gemeinsamen Werts; gibt die Abmeldung zurück. Ein Schlüssel außerhalb der Positivliste wird nie gemeldet. */
   onSharedChange(key: string, cb: (value: string | null) => void): () => void;

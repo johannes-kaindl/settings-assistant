@@ -1,5 +1,12 @@
-// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster (nicht Aufbau): lingotuner/src/obsidian/settings-tab.ts — Endpunkt-Quelle, Modell, Abschnitt „Anfrage“.
+// Die Seite kommt aus der Kit-Übersicht (`settings-overview`), Hilfe-Zeile zuerst (UI-STANDARD § 8). Zuordnung der Zeilen:
+//  - Fachbereich „Schnappschüsse“ (die eigene Sache des Plugins: Sicherung vor jeder Änderung): Aufbewahrung (Titel und vier Zahlen) und die Liste zum Zurückholen.
+//  - Ablage: Ordner und Aufbewahrung der vergangenen Chats, dazu die drei gemeinsamen Werte (Themen-Ordner, Ausgabeziel, Ordner des Ausgabeziels; Kit-Schlüssel `SHARED_SETTING_KEYS`, Zeilen und Schlüssel unverändert),
+//    weil alle drei Ordner oder Ziele benennen.
+//  - Darstellung: die zwei Zeilen der Chat-Eingabe (Lage des Feldes, Enter sendet).
+//  - Verbindung: Chat-Modell (Quelle, Liste, Anfrage der Kit-Verbindung).
+// 14 Zeilen liegen unter der Schwelle von 20: eine Seite mit Abschnitten, keine Unterseiten; die frühere Unterseite „Gemeinsame Werte“ ist damit aufgelöst.
 import { Notice, PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";
 import { tn } from "../core/plural";
@@ -7,13 +14,14 @@ import { isValidRetentionValue, type SettingsAssistantSettings } from "../core/s
 import { listSnapshots } from "./snapshots";
 import { FolderSuggest } from "../../../kit-obsidian/folder-suggest";
 import { cleanSharedValue } from "../../../kit/shared-settings";
-import { githubHelpUrls, helpSettingDefinition, HELP_SETTING_TEXTS_DE, HELP_SETTING_TEXTS_EN } from "../../../kit-obsidian/help-setting";
+import { OUTPUT_DESTINATIONS } from "../../../kit/output-target";
+import { resolveOutputDestinationTexts } from "../../../kit-obsidian/output-destination-setting";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
+import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { buildVersionList } from "../../../kit-obsidian/version-list";
 import { chatArchiveSettingDefinitions } from "../../../kit-obsidian/chat-archive-settings";
 import { chatInputSettingDefinitions } from "../../../kit-obsidian/chat-input-settings";
-import { resolveChatArchiveStrings } from "../../../kit/chat-archive-strings";
 import type { ModeId } from "../../../kit/sampling-profiles";
 import type { GfsPolicy } from "../../../kit/rotation";
 
@@ -36,51 +44,51 @@ const RETENTION_FIELDS: Array<keyof GfsPolicy> = ["today", "days", "weeks", "mon
 export class SettingsAssistantSettingTab extends PluginSettingTab {
   constructor(app: App, private readonly plugin: Plugin, private readonly host: SettingsTabHost) {
     super(app, plugin);
+    installSettingsOverviewRefresh(this, () => this.areas());
+  }
+
+  /** Die Zeilen nach Bereichen: Fachbereich Schnappschüsse, dann Ablage · Darstellung · Verbindung (feste Namen und Texte aus dem Kit). */
+  private areas(): SettingsArea[] {
+    const output = resolveOutputDestinationTexts({ lang: getLang() });
+    const retention = RETENTION_FIELDS.map((field) => ({ name: t(`set.retention.${field}`), render: (s: Setting) => { this.renderRetention(s, field); } }));
+    return [
+      { kind: "fach", name: t("set.snapshots"), desc: t("set.snapshots.desc"), items: [
+        { name: t("set.retention.title"), desc: t("set.retention.desc"), render: () => {} },
+        ...retention,
+        { name: "", render: (s: Setting) => { void this.renderSnapshotList(settingBodyHost(s)); } },
+      ] },
+      { kind: "storage", items: [
+        // Vergangene Chats: Ordner und Aufbewahrung; Texte und Prüfung des Ordners kommen aus dem Kit (`chat-archive-settings`).
+        ...chatArchiveSettingDefinitions({
+          app: this.app,
+          folder: this.host.settings.chatFolder,
+          keep: this.host.settings.chatKeep,
+          defaultFolder: `${this.plugin.manifest.name}/Chats`,
+          configDir: this.app.vault.configDir,
+          strings: { lang: getLang() },
+          onChange: async (key, value) => {
+            if (key === "folder") this.host.settings.chatFolder = String(value);
+            else this.host.settings.chatKeep = Number(value);
+            await this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
+            if (key === "keep") this.host.onChatKeepChanged?.();
+          },
+        }),
+        // Gemeinsame Werte (Kit `pure/shared-settings`): andere Plugins lesen sie über die API (`getShared`).
+        { name: t("set.shared.themesFolder"), desc: t("set.shared.themesFolder.desc"), render: (s: Setting) => { this.renderSharedFolder(s, "themesFolder", t("set.shared.themesFolder"), t("set.shared.themesFolder.desc")); } },
+        // Ausgabeziel der Export-Plugins: Namen und Ziele im Wortlaut des Kits (`output-destination-setting`).
+        { name: output.name, desc: t("set.shared.outputDestination.desc"), render: (s: Setting) => { this.renderSharedDestination(s); } },
+        { name: output.folderName, desc: t("set.shared.outputFolder.desc"), render: (s: Setting) => { this.renderSharedFolder(s, "outputFolder", output.folderName, t("set.shared.outputFolder.desc")); } },
+      ] },
+      // Eingabe des Chat-Fensters: die zwei Zeilen des Kits (`chat-input-settings`), gelesen und geschrieben über die Control-Naht unten.
+      { kind: "appearance", items: chatInputSettingDefinitions({ keys: { inputPosition: "chatInputPosition", enterSends: "enterSends" }, strings: { lang: getLang() } }) },
+      { kind: "connection", items: [
+        { name: "", render: (s: Setting) => { this.host.llm.renderSettings(settingBodyHost(s), { lang: getLang() }); } },
+      ] },
+    ];
   }
 
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const retention = RETENTION_FIELDS.map((field) => ({ name: t(`set.retention.${field}`), render: (s: Setting) => { this.renderRetention(s, field); } }));
-    const defs = [
-      // UI-STANDARD §8: die Hilfe-Zeile ist das erste Element des Tabs.
-      helpSettingDefinition({
-        ...githubHelpUrls("settings-assistant"),
-        texts: getLang() === "de" ? HELP_SETTING_TEXTS_DE : HELP_SETTING_TEXTS_EN,
-      }),
-      { type: "group", heading: t("set.chatModel"), items: [
-        { render: (s: Setting) => { this.host.llm.renderSettings(settingBodyHost(s), { lang: getLang() }); } },
-      ] },
-      // Eingabe des Chat-Fensters: die zwei Zeilen des Kits (`chat-input-settings`), gelesen und geschrieben über die Control-Naht unten.
-      { type: "group", heading: t("set.chatInput"), items: chatInputSettingDefinitions({ keys: { inputPosition: "chatInputPosition", enterSends: "enterSends" }, strings: { lang: getLang() } }) },
-      // Vergangene Chats: Ordner und Aufbewahrung; Texte und Prüfung des Ordners kommen aus dem Kit (`chat-archive-settings`).
-      { type: "group", heading: resolveChatArchiveStrings({ lang: getLang() }).settingsHeading, items: chatArchiveSettingDefinitions({
-        app: this.app,
-        folder: this.host.settings.chatFolder,
-        keep: this.host.settings.chatKeep,
-        defaultFolder: `${this.plugin.manifest.name}/Chats`,
-        configDir: this.app.vault.configDir,
-        strings: { lang: getLang() },
-        onChange: async (key, value) => {
-          if (key === "folder") this.host.settings.chatFolder = String(value);
-          else this.host.settings.chatKeep = Number(value);
-          await this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
-          if (key === "keep") this.host.onChatKeepChanged?.();
-        },
-      }) },
-      // Gemeinsame Werte (Kit `pure/shared-settings`): andere Plugins lesen sie über die API (`getShared`), eine Unterseite.
-      { type: "page", name: t("set.shared"), desc: t("set.shared.desc"), items: [
-        { name: t("set.shared.themesFolder"), desc: t("set.shared.themesFolder.desc"), render: (s: Setting) => { this.renderThemesFolder(s); } },
-      ] },
-      {
-        type: "group",
-        heading: t("set.snapshots"),
-        items: [
-          { name: t("set.retention.title"), desc: t("set.retention.desc"), render: () => {} },
-          ...retention,
-          { render: (s: Setting) => { void this.renderSnapshotList(settingBodyHost(s)); } },
-        ],
-      },
-    ];
-    return defs as unknown as SettingDefinitionItem[];
+    return settingsOverviewDefinitions({ help: { repo: "settings-assistant" }, areas: this.areas(), lang: getLang() });
   }
 
   hide(): void { this.host.llm.hideSettings(); }
@@ -99,21 +107,38 @@ export class SettingsAssistantSettingTab extends PluginSettingTab {
   }
 
   /** Gespeichert bei jedem Tastendruck, so wie getippt; ob der Wert geteilt wird, entscheidet die Prüfung beim Herausgeben, und die Zeile sagt es. */
-  private renderThemesFolder(setting: Setting): void {
-    const base = t("set.shared.themesFolder.desc");
+  private renderSharedFolder(setting: Setting, key: "themesFolder" | "outputFolder", name: string, base: string): void {
     const describe = (v: string): void => {
-      const unusable = v.trim() !== "" && cleanSharedValue("themesFolder", v) === null;
-      setting.setDesc(unusable ? `${base} ${t("set.shared.themesFolder.invalid")}` : base);
+      const unusable = v.trim() !== "" && cleanSharedValue(key, v) === null;
+      setting.setDesc(unusable ? `${base} ${t("set.shared.folderInvalid")}` : base);
     };
-    describe(this.host.settings.shared.themesFolder);
+    describe(this.host.settings.shared[key]);
     setting.addText((tx) => {
-      tx.setValue(this.host.settings.shared.themesFolder).onChange((v) => {
-        this.host.settings.shared.themesFolder = v;
+      tx.setValue(this.host.settings.shared[key]).onChange((v) => {
+        this.host.settings.shared[key] = v;
         describe(v);
         void this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
       });
-      tx.inputEl.setAttribute("aria-label", t("set.shared.themesFolder"));
+      tx.inputEl.setAttribute("aria-label", name);
       new FolderSuggest(this.app, tx.inputEl);
+    });
+  }
+
+  /** „Nicht gesetzt“ (leer) oder eines der vier Ziele. */
+  private renderSharedDestination(setting: Setting): void {
+    const texts = resolveOutputDestinationTexts({ lang: getLang() });
+    setting.addDropdown((d) => {
+      d.addOption("", t("set.shared.outputDestination.unset"));
+      for (const value of OUTPUT_DESTINATIONS) d.addOption(value, texts[value]);
+      const stored = this.host.settings.shared.outputDestination;
+      // Ein fremder Wert (von Hand, alter Name) zeigte sonst eine leere Auswahl ohne Grund.
+      if (stored !== "" && cleanSharedValue("outputDestination", stored) === null) setting.setDesc(t("set.shared.outputDestination.invalid"));
+      d.setValue(stored);
+      d.selectEl.setAttribute("aria-label", texts.name);
+      d.onChange((v) => {
+        this.host.settings.shared.outputDestination = v;
+        void this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
+      });
     });
   }
 

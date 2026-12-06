@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- The settings page is now an overview with sections (Snapshots, Storage, Appearance, Connection) and a help line on top. Stored values keep working; no keys change.
+
 ## [0.18.1] — 2026-12-05
 
 ### Fixed

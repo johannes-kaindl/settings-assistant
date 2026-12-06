@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.132.0, src/apps/settings-assistant/obsidian/apply-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/obsidian/apply-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ButtonComponent, Modal, type App } from "obsidian";
 import { t } from "../../../kit/i18n";
 import { tn } from "../core/plural";
