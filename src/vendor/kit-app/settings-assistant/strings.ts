@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte von Settings Assistant (UI-STANDARD §10): EN kanonisch, DE vollständig. */
 export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "plugin.name": "Settings Assistant",

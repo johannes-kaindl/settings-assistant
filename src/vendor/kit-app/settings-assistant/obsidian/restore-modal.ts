@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/obsidian/restore-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/obsidian/restore-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dialog „Schnappschuss zurückholen“: der Kit-Baustein `run-restore-modal` (bis Welle 42 stand er hier und ist von hier ins Kit gezogen) mit den Texten dieser App.
 import type { App } from "obsidian";
 import { t } from "../../../kit/i18n";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.135.0, src/apps/settings-assistant/core/profile-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/core/profile-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { localFileStamp } from "../../../kit/local-stamp";
 import { redactFields, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { noteKey, serializeProfile, type ParseResult } from "./profile";
