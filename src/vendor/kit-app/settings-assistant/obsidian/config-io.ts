@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import { isInstalled } from "./plugin-host";
 import type { TargetState } from "../core/reconcile";

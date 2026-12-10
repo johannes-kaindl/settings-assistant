@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster (nicht Aufbau): lingotuner/src/obsidian/settings-tab.ts — Endpunkt-Quelle, Modell, Abschnitt „Anfrage“.
 // Die Seite kommt aus der Kit-Übersicht (`settings-overview`), Hilfe-Zeile zuerst (UI-STANDARD § 8). Zuordnung der Zeilen:
 //  - Fachbereich „Schnappschüsse“ (die eigene Sache des Plugins: Sicherung vor jeder Änderung): Aufbewahrung (Titel und vier Zahlen) und die Liste zum Zurückholen.

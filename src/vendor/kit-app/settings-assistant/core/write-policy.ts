@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/core/write-policy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/core/write-policy.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/write-policy.ts
 import { isValidPluginId, samePluginId } from "../../../kit/plugin-id";
 import type { ObsidianFile, Target } from "./types";

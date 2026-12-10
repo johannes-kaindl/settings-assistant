@@ -1,19 +1,28 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
  *  Was von Einstellungen in eine Antwort darf, entscheidet `core/cli-view`. Die Texte sind Englisch und laufen nicht über die Sprachtexte des Plugins. */
-import { TFile, type Plugin } from "obsidian";
-import { registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
+import { normalizePath, TFile, type Plugin } from "obsidian";
+import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
+import { createNote } from "../../../kit-obsidian/create-note";
+import { pathReserved } from "../../../kit-obsidian/path-reservation";
+import { readPluginApi } from "../../../kit-obsidian/plugin-api";
+import { FILENAME_SANITIZER_PLUGIN_ID, isFilenameSanitizerApi } from "../../../kit/filename-sanitizer-source";
+import { applyPolicy, DEFAULT_FILENAME_POLICY, firstFreeNameAsync } from "../../../kit/filename-policy";
 import { CliActionError, cliNumberParam, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
 import { profileBlocksOfNote } from "../core/chat-context";
 import { cliSafeRow, cliSafeText, cliSafeValue, type CliRowIn } from "../core/cli-view";
-import type { ProfileError } from "../core/profile";
+import { isValidPluginId, type ProfileError } from "../core/profile";
+import { profileFromState, type ExportRefusal } from "../core/profile-export";
+import { profileNoteName, redactedProfileNote } from "../core/profile-note";
 import type { CheckRow, RowStatus } from "../core/reconcile";
 import { leaves, OBSIDIAN_FILES, targetKey, type Json, type SettingsProfile } from "../core/types";
-import { targetPath } from "../core/write-policy";
+import { isSelfPluginId, targetPath } from "../core/write-policy";
 import { toApiRow } from "./api";
+import { readConfig } from "./config-io";
 import type { SettingsAssistantController } from "./controller";
+import { isInstalled } from "./plugin-host";
 import { listSnapshots, snapshotRoot } from "./snapshots";
 
 const DEFAULT_LIMIT = 20;
@@ -113,10 +122,7 @@ function rowLine(r: CliRowIn): string {
 
 async function plan(ctl: SettingsAssistantController, call: CliCall): Promise<CliOutcome> {
   const wanted = valueOf(call, "block") === undefined ? null : cliNumberParam(call.values, "block", { fallback: 1, min: 1, whole: true });
-  const target = call.target;
-  if (target === null || target.kind !== "file") throw new CliActionError("usage", "name the note with the profile: path= or file=");
-  const file: TFile = target.file;
-  if (file.extension !== "md") throw new CliActionError("refused", `${file.path} is not a Markdown note`);
+  const file: TFile = cliTargetNote(call);
   const picked = pickBlock(await call.app.vault.cachedRead(file), wanted, file.path);
   const checked: CheckRow[] = await ctl.applyService.plan(picked.profile);
   const shown = checked.map((r) => {
@@ -183,6 +189,67 @@ async function previewRestore(ctl: SettingsAssistantController, call: CliCall): 
   };
 }
 
+const REFUSED: Record<ExportRefusal, [code: "usage" | "refused" | "not-found" | "failed", message: string]> = {
+  self: ["refused", "the settings of Settings Assistant itself are never exported"],
+  "bad-id": ["usage", "plugin= takes the id of a plugin (the name of its folder)"],
+  "no-file": ["not-found", "this plugin has no settings file yet"],
+  unreadable: ["failed", "the settings file is not valid JSON"],
+  "not-object": ["refused", "the settings file holds no object"],
+  empty: ["refused", "the settings file is empty"],
+  "number-loss": ["refused", "the settings file holds a number that cannot be rewritten"],
+};
+
+const refuse = (reason: ExportRefusal): CliActionError => new CliActionError(REFUSED[reason][0], REFUSED[reason][1]);
+
+/** Der Befehl „Ist-Stand als Profil speichern“ mit genanntem Zielordner (die App nimmt den Ordner der aktiven Notiz, die es am CLI nicht gibt).
+ *  Probelauf und Lauf rechnen dieselbe Notiz; der Probelauf nennt den Pfad, den `createNote` jetzt vergäbe. */
+async function exportState(call: CliCall, write: boolean): Promise<CliOutcome> {
+  const id = valueOf(call, "plugin");
+  if (id === undefined) throw new CliActionError("usage", "plugin= names the plugin");
+  if (call.target?.kind !== "folder") throw new CliActionError("usage", "folder= names where the note goes");
+  const folder = call.target.folder.isRoot() ? "" : call.target.folder.path;
+  if (!isValidPluginId(id)) throw refuse("bad-id");
+  if (isSelfPluginId(id)) throw refuse("self");
+  if (!isInstalled(call.app, id)) throw new CliActionError("not-found", "no installed plugin with this id");
+  const result = profileFromState(id, await readConfig(call.app, targetPath({ kind: "plugin", id }, call.app.vault.configDir)));
+  if (!result.ok) throw refuse(result.reason);
+  const note = redactedProfileNote(result.profile);
+  const name = profileNoteName(new Date());
+  const withheld = note.redacted.map(cliSafeText);
+  let path: string;
+  let nameMayDiffer = false;
+  if (write) {
+    const made = await createNote(call.app, { folder, name, content: note.text, caller: "settings-assistant" });
+    if (!made.ok) throw new CliActionError("failed", "the note could not be created");
+    path = made.path;
+  } else {
+    // Der Probelauf fragt `filename-sanitizer` nur (`checkName`): sein `sanitizeName` schreibt eine Änderung in sein Protokoll, also in den Vault.
+    // Derselbe Weg wie yijing-oracle `peekReadingPath`; ändert das Plugin den Namen, folgt der genannte Pfad den Kit-Regeln.
+    const sanitizer = readPluginApi(call.app, FILENAME_SANITIZER_PLUGIN_ID, isFilenameSanitizerApi);
+    const wanted = `${name}.md`;
+    let file = wanted;
+    if (sanitizer === null) file = applyPolicy(wanted, DEFAULT_FILENAME_POLICY, "file").name;
+    else {
+      let check: unknown;
+      try { check = sanitizer.checkName(wanted); } catch { check = null; }
+      if (!(typeof check === "object" && check !== null && (check as { valid?: unknown }).valid === true)) {
+        file = applyPolicy(wanted, DEFAULT_FILENAME_POLICY, "file").name;
+        nameMayDiffer = true;
+      }
+    }
+    const want = normalizePath(folder === "" ? file : `${folder}/${file}`);
+    path = await firstFreeNameAsync(want, "file", async (p) => pathReserved(call.app, p) !== null || call.app.vault.getAbstractFileByPath(p) !== null || (await call.app.vault.adapter.exists(p)));
+  }
+  const blanked = withheld.length === 0 ? "" : `; ${count(withheld.length, "secret entry", "secret entries")} blanked`;
+  const differ = nameMayDiffer ? " (Filename Sanitizer may still change the name)" : "";
+  return {
+    summary: `${write ? "Saved" : "Would save"} the settings of ${id} as a profile note: ${path}${differ}${blanked}.`,
+    effect: "created",
+    paths: [path],
+    data: { plugin: id, note: path, withheld, ...(nameMayDiffer ? { nameMayDiffer: true } : {}) },
+  };
+}
+
 export function settingsAssistantCliActions(ctl: SettingsAssistantController): CliAction[] {
   return [
     {
@@ -221,6 +288,16 @@ export function settingsAssistantCliActions(ctl: SettingsAssistantController): C
       preview: (call) => sealed(() => previewRestore(ctl, call)),
       // Der Vertrag ruft das für eine Aktion mit `review` nie; falls doch, wird nichts geschrieben.
       run: () => { throw new CliActionError("needs-review", "restoring happens in the app only"); },
+    },
+    {
+      name: "export",
+      description: "Save the current settings of one installed plugin (plugin=) as a new profile note in a folder (folder=), like the command that exports a plugin's state. Secrets are blanked in the note. Never overwrites: a taken name gets a number. Use dry-run to see the path first.",
+      writes: true,
+      dryRun: true,
+      scope: ["folder"],
+      params: [{ name: "plugin", value: "<id>", description: "Id of an installed plugin.", required: true }],
+      preview: (call) => sealed(() => exportState(call, false)),
+      run: (call) => sealed(() => exportState(call, true)),
     },
   ];
 }

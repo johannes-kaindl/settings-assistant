@@ -1,6 +1,6 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/core/profile-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/core/profile-note.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { localFileStamp } from "../../../kit/local-stamp";
-import { redactFields, SECRET_REDACT_RULES } from "../../../kit/redact";
+import { redactFields, redactText, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { noteKey, serializeProfile, type ParseResult } from "./profile";
 import { targetKey, type Json, type SettingsProfile } from "./types";
 
@@ -34,7 +34,8 @@ export function redactedProfileJson(profile: SettingsProfile): { text: string; r
   const notes: Record<string, string> = {};
   for (const [k, v] of Object.entries(profile.notes)) {
     const dropped = profile.entries.some((e) => { const tk = noteKey(e.target, []); return hit.has(targetKey(e.target)) && (k === tk || k.startsWith(`${tk}.`)); });
-    if (!dropped) notes[k] = v;
+    // Pfad und Satz sind Freitext: beide können einen Schlüssel tragen, auch wenn das Ziel selbst keinen hat.
+    if (!dropped) notes[redactText(k, SECRET_REDACT_RULES).text] = redactText(v, SECRET_REDACT_RULES).text;
   }
   return { text: serializeProfile({ ...profile, entries, notes }), redacted };
 }

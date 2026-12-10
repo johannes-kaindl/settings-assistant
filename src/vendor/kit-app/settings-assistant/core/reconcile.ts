@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/core/reconcile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { noteKey } from "./profile";
 import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
 import { isSecretPath, redactFields, redactText, SECRET_REDACT_RULES } from "../../../kit/redact";
@@ -17,6 +17,10 @@ export function parseTarget(text: string | null): { ok: true; content: Json | nu
   if (text === null) return { ok: true, content: null };
   try { return { ok: true, content: JSON.parse(text) as Json }; } catch { return { ok: false }; }
 }
+
+/** Ein Feldname, den die Schwärzung selbst geschrieben hat (`[redacted-token]`, `[redacted-token]#2`): seit code-kit 0.119.0 ersetzt `redactFields` auch
+ *  schlüsselförmige NAMEN. Was darunter hängt, bleibt geheim, und der Platzhalter wird nie als Einstellung zurückgeschrieben. */
+export const REDACTED_NAME = /\[redacted(?:-[a-z-]+)?\]/;
 
 /** Würde `readSettings` an diesem Wert etwas schwärzen? Dieselben Regeln: geheime Namen (auch in Listen-Elementen, `endpoints[0].secretId`) und die
  *  Textmuster für Schlüssel in jedem Text, also auch unter harmlosem Namen. Eine solche Zeile ist weder zu sehen noch zu schreiben. */
@@ -47,7 +51,11 @@ export function reconcile(profile: SettingsProfile, states: readonly TargetState
       const base = { target, path, ...(note !== undefined ? { note: redactText(note, SECRET_REDACT_RULES).text } : {}) };
       const no = { checked: false, selectable: false };
       const currentRaw = getAt(content, path);
-      if (isSecretPath(content, path) || isSecretPath(entry.values, path) || hidesSecret(currentRaw) || hidesSecret(value)) { rows.push({ target, path, status: "secret", ...no }); continue; }
+      // Ein Feldname kann selbst der Schlüssel sein (eine Zuordnung je Token). Die Zeile trägt dann den geschwärzten Pfad, denn er geht in Dialog, API, Bericht und CLI;
+      // sie ist nicht wählbar, also wird mit ihm nie geschrieben.
+      const shownPath = path.map((s) => redactText(s, SECRET_REDACT_RULES).text);
+      if (shownPath.some((s, i) => s !== path[i])) { rows.push({ target, path: shownPath, status: "secret", ...no }); continue; }
+      if (path.some((s) => REDACTED_NAME.test(s)) || isSecretPath(content, path) || isSecretPath(entry.values, path) || hidesSecret(currentRaw) || hidesSecret(value)) { rows.push({ target, path, status: "secret", ...no }); continue; }
       if (!state.installed) { rows.push({ ...base, status: "not-installed", desired: value, ...no }); continue; }
       if (!parsed.ok) { rows.push({ ...base, status: "unreadable", desired: value, ...no }); continue; }
       const current = currentRaw;

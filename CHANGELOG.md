@@ -4,6 +4,19 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Security
+
+- A settings key whose field name is itself an API token is no longer shown in clear text by the plugin API, the `propose_settings` tool, the dialog or the apply report. Such rows are treated as secrets and cannot be written, and free-text notes are redacted when a profile note is saved.
+
+### Added
+
+- New command line action `settings-assistant:export plugin=<id> folder=<folder>` saves a redacted profile note; `dry-run` shows the target path.
+
+### Fixed
+
+- The API key field in the endpoint list is wide enough for its placeholder.
+- Paragraphs in chat answers are separated by spacing again.
+
 ## [0.19.0] — 2026-12-06
 
 ### Changed

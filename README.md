@@ -84,7 +84,7 @@ The walk-through [First profile](https://github.com/johannes-kaindl/settings-ass
 
 The plugin adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; it exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The command line exits with code 0 even when a call fails: a failure is a line that starts with `Error: ` on standard output, or `"ok": false` with `format=json`.
 
-**Nothing is applied or restored from the command line.** The promise of a diff before every write holds there too: the commands read and preview, writing stays in the app behind its dialogs. The chat is not available there.
+**Nothing is applied or restored from the command line.** The promise of a diff before every write holds there too: writing settings stays in the app behind its dialogs. The one command that writes, `export`, only creates a new note. The chat is not available there.
 
 | Command | Parameters | What it does |
 |---|---|---|
@@ -93,6 +93,7 @@ The plugin adds commands to Obsidian's command line interface (switch it on in O
 | `settings-assistant:read` | exactly one of `plugin=<id>` or `config=<name>` (`hotkeys`, `app`, `appearance`, `core-plugins`, `community-plugins`) | Reads the current settings, secrets left out |
 | `settings-assistant:plan` | exactly one of `path=`, `file=`; `block=<n>` (default: the first valid block) | Shows what applying the profile in that note would change |
 | `settings-assistant:restore` | `id=<snapshot>`; `dry-run` | Shows per file what restoring the snapshot would bring back; a real run answers `needs-review` (or `unchanged` when there is nothing to restore) |
+| `settings-assistant:export` | `plugin=<id>`, `folder=<folder>`; `dry-run` | Saves the current settings of one plugin as a new profile note in that folder, secrets blanked; never overwrites. `dry-run` shows the target path without writing |
 
 All commands take `format=json` for scripts. Answers shortened to what carries the result:
 

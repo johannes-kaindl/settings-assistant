@@ -1,10 +1,11 @@
-// vendored from obsidian-kit@0.136.0, src/apps/settings-assistant/core/cli-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/core/cli-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Was eine Antwort am CLI von Einstellungen zeigen darf. Strenger als die Prüfzeilen und die Anbieter-API, weil der Umschlag kein Geheimnis tragen darf: Ein Feld mit geheimem Namen wird weggelassen
  *  (nicht geschwärzt stehen gelassen, der Vertrag lehnt jeden Text unter so einem Namen ab), Schlüssel und Adressen mit Zugangsdaten in harmlosen Feldern werden ausgeblendet.
  *  `broad` nimmt zusätzliche Namen dazu (`key`, `passphrase`, `webhook`, `privatekey` …); für `hotkeys.json` ist es aus, dort heißt die Taste `key`.
  *  Grenze: Namen und Textmuster. Ein Geheimnis unter harmlosem Namen ohne erkennbares Muster (etwa im Pfad einer Adresse unter `url`) bleibt stehen, wie in der Anbieter-API. */
 import { isSecretValue, redactText, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { cliSecretName } from "../../../kit/cli-contract";
+import { REDACTED_NAME } from "./reconcile";
 import { isPlainObject, type Json } from "./types";
 
 const EXTRA_WORDS: readonly string[] = ["passwd", "passphrase", "pwd", "bearer", "webhook", "webhooks", "jwt", "dsn", "pat", "otp", "totp"];
@@ -52,7 +53,8 @@ export function cliSafeValue(value: Json, broad: boolean): CliView {
     for (const [k, x] of Object.entries(v)) {
       const name = cliSafeText(k);
       // Ein Schlüsselname, der selbst ein Geheimnis ist (eine Zuordnung je Token), fällt samt Inhalt weg.
-      if (name !== k || isSecretValue(k, x) || (cliHiddenName(k, broad) && carries(x))) { withheld.push([...path, name].join(".")); continue; }
+      // `REDACTED_NAME`: die Anbieter-API hat den Namen schon ersetzt, bevor er hier ankommt.
+      if (name !== k || REDACTED_NAME.test(k) || isSecretValue(k, x) || (cliHiddenName(k, broad) && carries(x))) { withheld.push([...path, name].join(".")); continue; }
       // defineProperty statt Zuweisung: ein geparster Schlüssel "__proto__" bleibt Datum.
       Object.defineProperty(out, k, { value: walk(x, [...path, k]), enumerable: true, writable: true, configurable: true });
     }

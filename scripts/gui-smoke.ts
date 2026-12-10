@@ -2052,7 +2052,7 @@ async function p50(c: Ctx): Promise<void> {
     const einmal = await kippe();
     const zweimal = await kippe();
     const denken = einmal.n.includes("Thinking level:") && zweimal.n.includes("Thinking level:") && einmal.n !== zweimal.n && einmal.s !== vorher;
-    record(pn("P50"), tab.text === "Chat input, Input position, Enter sends" && !unten.oben && oben.oben && aus.anfragen === 0 && an.anfragen === 1 && denken,
+    record(pn("P50"), /^(Chat input, )?Input position, Enter sends$/.test(tab.text) && !unten.oben && oben.oben && aus.anfragen === 0 && an.anfragen === 1 && denken,
       `Tab: ${tab.text || "FEHLT"} · Eingabe oben: Vorgabe ${String(unten.oben)}, „Top“ ${String(oben.oben)} · Enter ohne „Enter sends“: ${aus.anfragen} Anfragen, Feld „${aus.feld}“; mit: ${an.anfragen} · Denken: vorher „${vorher}“, „${einmal.n}“ → „${einmal.s}“, „${zweimal.n}“ → „${zweimal.s}“`);
   } finally { await setze("bottom", true); }
 }

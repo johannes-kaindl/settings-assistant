@@ -84,7 +84,7 @@ Die Anleitung [First profile](https://github.com/johannes-kaindl/settings-assist
 
 Das Plugin meldet Befehle am Kommandozeilen-Interface von Obsidian an (in den allgemeinen Einstellungen von Obsidian einschalten; es gibt das ab Obsidian 1.12.2, dieses Plugin braucht ohnehin 1.15.1). Aufruf ist `obsidian <befehl>`, die Befehle arbeiten gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, gehört `vault=<Name>` **vor** den Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile, die mit `Error: ` beginnt, auf der Standardausgabe, mit `format=json` steht `"ok": false` in der Antwort.
 
-**Über die Kommandozeile wird nichts angewendet und nichts zurückgeholt.** Die Zusage „ein Diff vor jedem Schreiben“ gilt auch dort: Die Befehle lesen und zeigen eine Vorschau, geschrieben wird in der App hinter ihren Dialogen. Den Chat gibt es dort nicht.
+**Über die Kommandozeile wird nichts angewendet und nichts zurückgeholt.** Die Zusage „ein Diff vor jedem Schreiben“ gilt auch dort: Einstellungen werden in der App hinter ihren Dialogen geschrieben. Der eine schreibende Befehl, `export`, legt nur eine neue Notiz an. Den Chat gibt es dort nicht.
 
 | Befehl | Parameter | Was er tut |
 |---|---|---|
@@ -93,6 +93,7 @@ Das Plugin meldet Befehle am Kommandozeilen-Interface von Obsidian an (in den al
 | `settings-assistant:read` | genau eines von `plugin=<id>` oder `config=<name>` (`hotkeys`, `app`, `appearance`, `core-plugins`, `community-plugins`) | Liest die aktuellen Einstellungen, ohne Geheimnisse |
 | `settings-assistant:plan` | genau eines von `path=`, `file=`; `block=<n>` (Standard: der erste gültige Block) | Zeigt, was das Anwenden des Profils in dieser Notiz ändern würde |
 | `settings-assistant:restore` | `id=<schnappschuss>`; `dry-run` | Zeigt je Datei, was das Zurückholen brächte; ein echter Lauf antwortet `needs-review` (oder `unchanged`, wenn nichts zurückzuholen ist) |
+| `settings-assistant:export` | `plugin=<id>`, `folder=<ordner>`; `dry-run` | Speichert den Ist-Stand eines Plugins als neue Profilnotiz in diesem Ordner, Geheimnisse geschwärzt; überschreibt nie. `dry-run` nennt den Zielpfad, ohne zu schreiben |
 
 Alle Befehle nehmen `format=json` für Skripte. Antworten auf das Tragende gekürzt:
 
