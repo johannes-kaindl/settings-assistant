@@ -1,7 +1,7 @@
 {
   "id": "settings-assistant",
   "name": "Settings Assistant",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "minAppVersion": "1.15.1",
   "description": "Change app and plugin settings through reviewed profiles or a local-LLM chat — with secrets left out, a diff before every write, and snapshots to roll back.",
   "author": "Johannes Kaindl",

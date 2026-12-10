@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.20.0] — 2026-12-10
+
 ### Security
 
 - A settings key whose field name is itself an API token is no longer shown in clear text by the plugin API, the `propose_settings` tool, the dialog or the apply report. Such rows are treated as secrets and cannot be written, and free-text notes are redacted when a profile note is saved.
