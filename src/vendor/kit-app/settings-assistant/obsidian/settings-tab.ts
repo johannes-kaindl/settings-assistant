@@ -1,23 +1,23 @@
-// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster (nicht Aufbau): lingotuner/src/obsidian/settings-tab.ts — Endpunkt-Quelle, Modell, Abschnitt „Anfrage“.
 // Die Seite kommt aus der Kit-Übersicht (`settings-overview`), Hilfe-Zeile zuerst (UI-STANDARD § 8). Zuordnung der Zeilen:
 //  - Fachbereich „Schnappschüsse“ (die eigene Sache des Plugins: Sicherung vor jeder Änderung): Aufbewahrung (Titel und vier Zahlen) und die Liste zum Zurückholen.
-//  - Ablage: Ordner und Aufbewahrung der vergangenen Chats, dazu die drei gemeinsamen Werte (Themen-Ordner, Ausgabeziel, Ordner des Ausgabeziels; Kit-Schlüssel `SHARED_SETTING_KEYS`, Zeilen und Schlüssel unverändert),
-//    weil alle drei Ordner oder Ziele benennen.
+//  - Ablage: Ordner und Aufbewahrung der vergangenen Chats, dazu die vier gemeinsamen Werte (Themen-Ordner, Ausgabeziel, Ordner des Ausgabeziels, Aufbau der Einstellungen; Kit-Schlüssel `SHARED_SETTING_KEYS`),
+//    die hier an einer Stelle stehen.
 //  - Darstellung: die zwei Zeilen der Chat-Eingabe (Lage des Feldes, Enter sendet).
 //  - Verbindung: Chat-Modell (Quelle, Liste, Anfrage der Kit-Verbindung).
-// 14 Zeilen liegen unter der Schwelle von 20: eine Seite mit Abschnitten, keine Unterseiten; die frühere Unterseite „Gemeinsame Werte“ ist damit aufgelöst.
+// 15 Zeilen liegen unter der Schwelle von 20: eine Seite mit Abschnitten, keine Unterseiten; die frühere Unterseite „Gemeinsame Werte“ ist damit aufgelöst.
 import { Notice, PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { getLang, t } from "../../../kit/i18n";
 import { tn } from "../core/plural";
 import { isValidRetentionValue, type SettingsAssistantSettings } from "../core/settings";
 import { listSnapshots } from "./snapshots";
 import { FolderSuggest } from "../../../kit-obsidian/folder-suggest";
-import { cleanSharedValue } from "../../../kit/shared-settings";
+import { cleanSharedValue, SETTINGS_LAYOUTS } from "../../../kit/shared-settings";
 import { OUTPUT_DESTINATIONS } from "../../../kit/output-target";
 import { resolveOutputDestinationTexts } from "../../../kit-obsidian/output-destination-setting";
 import { settingBodyHost } from "../../../kit-obsidian/setting-body-host";
-import { installSettingsOverviewRefresh, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
+import { installSettingsOverviewRefresh, resolveSettingsOverviewTexts, settingsOverviewDefinitions, type SettingsArea } from "../../../kit-obsidian/settings-overview";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import { buildVersionList } from "../../../kit-obsidian/version-list";
 import { chatArchiveSettingDefinitions } from "../../../kit-obsidian/chat-archive-settings";
@@ -78,6 +78,8 @@ export class SettingsAssistantSettingTab extends PluginSettingTab {
         // Ausgabeziel der Export-Plugins: Namen und Ziele im Wortlaut des Kits (`output-destination-setting`).
         { name: output.name, desc: t("set.shared.outputDestination.desc"), render: (s: Setting) => { this.renderSharedDestination(s); } },
         { name: output.folderName, desc: t("set.shared.outputFolder.desc"), render: (s: Setting) => { this.renderSharedFolder(s, "outputFolder", output.folderName, t("set.shared.outputFolder.desc")); } },
+        // Aufbau großer Einstellungsseiten (Einstellungs-Übersicht Runde 3): Namen der Gestalten im Wortlaut des Kits.
+        { name: t("set.shared.settingsLayout"), desc: t("set.shared.settingsLayout.desc"), render: (s: Setting) => { this.renderSharedLayout(s); } },
       ] },
       // Eingabe des Chat-Fensters: die zwei Zeilen des Kits (`chat-input-settings`), gelesen und geschrieben über die Control-Naht unten.
       { kind: "appearance", items: chatInputSettingDefinitions({ keys: { inputPosition: "chatInputPosition", enterSends: "enterSends" }, strings: { lang: getLang() } }) },
@@ -137,6 +139,24 @@ export class SettingsAssistantSettingTab extends PluginSettingTab {
       d.selectEl.setAttribute("aria-label", texts.name);
       d.onChange((v) => {
         this.host.settings.shared.outputDestination = v;
+        void this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
+      });
+    });
+  }
+
+  /** „Jedes Plugin selbst“ (leer) oder eine der drei Gestalten. */
+  private renderSharedLayout(setting: Setting): void {
+    const texts = resolveSettingsOverviewTexts({ lang: getLang() });
+    const labels = { jump: texts.layoutJump, pages: texts.layoutPages, single: texts.layoutSingle };
+    setting.addDropdown((d) => {
+      d.addOption("", t("set.shared.settingsLayout.unset"));
+      for (const value of SETTINGS_LAYOUTS) d.addOption(value, labels[value]);
+      const stored = this.host.settings.shared.settingsLayout;
+      if (stored !== "" && cleanSharedValue("settingsLayout", stored) === null) setting.setDesc(t("set.shared.settingsLayout.invalid"));
+      d.setValue(stored);
+      d.selectEl.setAttribute("aria-label", t("set.shared.settingsLayout"));
+      d.onChange((v) => {
+        this.host.settings.shared.settingsLayout = v;
         void this.host.saveSettings().catch(() => { new Notice(t("set.saveFailed")); });
       });
     });

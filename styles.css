@@ -1,5 +1,15 @@
 /* ── SETTINGS_OVERVIEW_CSS (src/vendor/kit-obsidian/settings-overview.ts) ── */
 .okit-overview-warning .okit-status { font-size: var(--font-ui-medium); color: var(--text-normal); }
+.okit-overview-jump { cursor: var(--cursor-link); }
+.okit-overview-jump:focus-visible { box-shadow: 0 0 0 2px var(--background-modifier-border-focus); border-radius: var(--radius-s); }
+.okit-overview-jump .setting-item-control { flex: 0 0 auto; gap: var(--size-4-2); }
+.okit-overview-value { color: var(--text-muted); font-size: var(--font-ui-small); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.okit-overview-chevron { display: flex; color: var(--text-muted); }
+.okit-overview-jump .okit-status-label { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
+.setting-item.okit-overview-jump { align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump { flex-direction: row; align-items: center; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-info { flex: 1 1 0; min-width: 0; }
+.is-phone .modal .setting-item.okit-overview-jump .setting-item-control { width: auto; justify-content: flex-end; }
 
 /* ── SETTING_STATUS_CSS (src/vendor/kit-obsidian/setting-status.ts) ── */
 .okit-setting-status-host { flex-wrap: wrap; }
@@ -81,7 +91,7 @@
 .is-mobile .okit-chat.sa-kbd-open .sa-chips-toggle:not(.is-empty) { display: inline-flex; align-items: center; min-height: var(--input-height); }
 .is-mobile .okit-chat.sa-kbd-open .sa-chat-chips:not(.is-open) { display: none; }
 
-/* uebernommen aus obsidian-kit/src/obsidian/setting-body-host.ts (SETTING_BODY_HOST_CSS), obsidian-kit 0.117.0 */
+/* uebernommen aus obsidian-kit/src/obsidian/setting-body-host.ts (SETTING_BODY_HOST_CSS), obsidian-kit 0.153.0 */
 /* Der Wirt steht in der Kartengruppe wie eine Zeile: seitlicher Abstand und Trennlinie wie bei den Nachbarn. flow-root hält die Abstände der Kinder im Wirt. */
 .setting-group .okit-setting-body:not(.setting-item) { display: flow-root; position: relative; padding-inline: var(--setting-items-padding-x); }
 .setting-group .okit-setting-body:not(.setting-item):not(:first-child)::before {
@@ -90,19 +100,25 @@
 }
 /* Eigene Zeilen im Block stehen schon eingerückt: ihr seitlicher Abstand entfällt, auch in einer Hülle. */
 .setting-group .okit-setting-body:not(.setting-item) > * { --setting-items-padding-x: 0px; }
+/* Eine Überschrift (setHeading) rückt Obsidian mit eigenem seitlichem Innenabstand ein, nicht über die Variable oben: ohne diese Regel stünde sie doppelt eingerückt (gemessen 318 statt 302 px, llm-endpoint-manager). */
+.setting-group .okit-setting-body:not(.setting-item) .setting-item.setting-item-heading { padding-inline: 0; }
 /* Anderer Inhalt bekommt oben und unten den Zeilenabstand; steht vorn oder hinten eine eigene Zeile, bringt sie ihn mit. */
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) { margin-top: var(--setting-items-padding-y); }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) { margin-bottom: var(--setting-items-padding-y); }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child { padding-top: 0; }
 .setting-group .okit-setting-body:not(.setting-item) > :first-child:not(.setting-item) > .setting-item:first-child::before { content: none; }
 .setting-group .okit-setting-body:not(.setting-item) > :last-child:not(.setting-item) > .setting-item:last-child { padding-bottom: 0; }
+/* Eine geschlossene Klapp-Sektion (collapsibleSection) am Ende des Wirts: unter ihrer Überschrift steht nichts, die Linie trennte nur Leerraum ab. */
+.setting-group .okit-setting-body:not(.setting-item) > .okit-collapsible.is-collapsed:last-child > .okit-collapsible-header { border-bottom: 0; }
 
-/* uebernommen aus obsidian-kit/src/obsidian/endpoint-list.ts (ENDPOINT_LIST_CSS), obsidian-kit 0.144.0 */
+/* uebernommen aus obsidian-kit/src/obsidian/endpoint-list.ts (ENDPOINT_LIST_CSS), obsidian-kit 0.153.0 */
 /* Pro-Zeile-Status der Endpunkt-Fallback-Liste: Form trägt die Bedeutung, Farbe sekundär (WCAG 1.4.1). */
 .okit-ep-status { display: inline-flex; align-items: center; margin-right: 8px; vertical-align: middle; color: var(--text-muted); }
 .okit-ep-status svg { width: 14px; height: 14px; }
 .okit-ep-status.is-ok { color: var(--text-success); }
 .okit-ep-status.is-error { color: var(--text-error); }
+/* Die Zeile „weiteren Endpunkt anlegen“ hat kein Status-Symbol: der leere Platz samt Abstand rückte ihr Feld um 16 px gegen die Zeilen darüber ein (gemessen 1.15.1). */
+.okit-ep-row > .setting-item-control > .okit-ep-status:empty { display: none; }
 .okit-ep-warn { display: inline-flex; align-items: center; margin-right: 8px; vertical-align: middle; color: var(--text-warning); }
 .okit-ep-warn svg { width: 14px; height: 14px; }
 /* Drittanbieter-Hinweis (Schlüssel gesetzt): sachlicher Hinweis, keine Fehler-Warnung — bewusst
@@ -110,6 +126,8 @@
 .okit-ep-thirdparty { display: inline-flex; align-items: center; margin-right: 8px; vertical-align: middle; color: var(--text-muted); }
 .okit-ep-thirdparty svg { width: 14px; height: 14px; }
 .okit-ep-secret { color: var(--text-muted); font-size: var(--font-ui-small); margin-right: 8px; }
+/* Vorlagen und Verbindungstest stehen in einer Reihe: im schmalen Fenster bricht sie um, statt rechts aus der Karte zu ragen (560 px, 1.15.1). */
+.okit-ep-presets > .setting-item-control { flex-wrap: wrap; }
 /* Der Zusatzcontainer sitzt im Control der Zeile und erbte dessen text-align: end; die Namen der Zusatzzeilen standen im schmalen Fenster rechtsbündig, versetzt zum Schalter (gemessen in llm-endpoint-manager f0d4a69, Fenster 610 px). */
 .okit-ep-extra { flex: 0 0 100%; order: 2; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 4px; text-align: start; }
 /* Rolle der Zeile als Text unter den Feldern: „aktiv" / „erreichbar, aber Platz N" / … .
@@ -162,8 +180,8 @@
   min-width: 8em;
 }
 .okit-ep-row > .setting-item-control input[type="password"] {
-  flex-basis: 10em;
-  min-width: 10em;
+  flex-basis: 13em;
+  min-width: 13em;
 }
 /* Modell-Platz, Aktionsknöpfe (nach oben, Papierkorb) und Hinweis-Icons sitzen in einem Block
    (okit-ep-tail, darin okit-ep-actions): die Felder dürfen umbrechen, der Block bleibt zusammen
@@ -171,9 +189,9 @@
    Adresse und Modell-ID sind die Hauptinformation der Zeile: eine abgeschnittene Adresse oder ID
    liest sich wie ein anderer Port oder ein anderes Modell. Deshalb behält die Adresse 12em und
    der Modell-Platz mindestens 12em (Basis 14em, reicht für eine typische ID wie
-   qwen/qwen3.8-27b); das Schlüsselfeld bekommt mindestens 10em (rund 130 px bei 13 px Schrift): sein
-   Platzhalter „API key (optional)" misst 107 px und lief bei 5em bis 6em abgeschnitten aus dem Feld
-   (gemessen Welle 36 und 42); wird die Zeile zu schmal, bricht eher das Feld um, als dass es zuschneidet. Eine längere ID endet mit einer Ellipse, die Auswahlliste zeigt sie voll. */
+   qwen/qwen3.8-27b); das Schlüsselfeld bekommt mindestens 13em (rund 170 px bei 13 px Schrift): der
+   deutsche Platzhalter „API-Schlüssel (optional)" passt in 10em nicht, der englische lief bei 5em bis
+   6em abgeschnitten aus dem Feld; wird die Zeile zu schmal, bricht eher das Feld um, als dass es zuschneidet. Eine längere ID endet mit einer Ellipse, die Auswahlliste zeigt sie voll. */
 .okit-ep-row > .setting-item-control > .okit-ep-tail {
   display: flex;
   align-items: center;
@@ -251,7 +269,7 @@
 .okit-request-deviation-action { margin-inline-start: var(--size-4-2); }
 .okit-request-deviation { color: var(--text-muted); font-size: var(--font-ui-small); padding-left: var(--size-4-6); }
 
-/* uebernommen aus obsidian-kit/src/obsidian/version-list.ts (VERSION_LIST_CSS), obsidian-kit 0.117.0 */
+/* uebernommen aus obsidian-kit/src/obsidian/version-list.ts (VERSION_LIST_CSS), obsidian-kit 0.153.0 */
 .okit-vlist {
   display: flex;
   flex-direction: column;
@@ -309,9 +327,10 @@
 
 /* Schmale Seitenleiste (Befund Diachronic, 2026-10-22): die Meta-Spalte war starr und verdrängte das Label. Jetzt ist die Meta auf 45 %
    der Zeile gedeckelt und wird mit einer Ellipse gekürzt (der volle Text steht im title); das Label darf unter seinen Inhalt schrumpfen
-   (min-width: 0), sonst ließe die automatische Mindestgröße von Flex-Items die Zeile überlaufen. */
+   (min-width: 0), sonst ließe die automatische Mindestgröße von Flex-Items die Zeile überlaufen.
+   Farbe --text-muted: --text-faint war auf der grauen Hover-Zeile hell und dunkel kaum lesbar (vault-crews, Obsidian 1.15.1). */
 .okit-vlist-meta {
-  color: var(--text-faint);
+  color: var(--text-muted);
   flex: 0 1 auto;
   min-width: 0;
   max-width: 45%;
@@ -417,7 +436,7 @@
 @container okit-model-bar (width < 200px) { .okit-model-bar-row { flex-wrap: wrap; } }
 .okit-model-bar-status { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; white-space: nowrap; }
 
-/* uebernommen aus obsidian-kit/src/obsidian/chat-window.ts (CHAT_WINDOW_CSS), obsidian-kit 0.117.0 */
+/* uebernommen aus obsidian-kit/src/obsidian/chat-window.ts (CHAT_WINDOW_CSS), obsidian-kit 0.153.0 */
 .okit-chat { display: flex; flex-direction: column; min-height: 0; height: 100%; gap: var(--size-4-2); }
 .okit-chat-header:empty { display: none; }
 .okit-chat-log { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: var(--size-4-3); }
@@ -507,6 +526,12 @@
    war 52 statt 62 px, die Fußzeile lag 10 px unter der Leiste (Pilot model-bar-hinweis, 390 x 760 und 390 x 560). Darum max(env(), --size-4-3): am iPhone mit Home-Leiste (34 px) bleibt die Reserve 86 px wie in der
    Realprobe, ohne Home-Leiste 64 px. Die Emulation setzt nur die Variable auf 34 px (body.emulate-mobile), env() bleibt dort 0: ein Pilot stellt die Variable auf env() zurück, sonst misst er ein Gerät, das es nicht gibt. */
 .is-mobile.is-floating-nav .mod-root .view-content.okit-chat-host { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }
+/* Beim Tippen am Telefon (W46, Realprobe 2026-12-03: über der Tastatur blieb eine Zeile Antwort): solange die Eingabe den Fokus hat, weichen Tab-Leiste des Hubs, Kopf, Modellzeile und alles im Einschub über dem Textfeld
+   (Kontextzeile, Chips). Das Fenster setzt okit-chat-typing an sich und am Hub darüber und nimmt es erst nach dem Tipp wieder weg, der den Fokus genommen hat. Nur .is-phone: Desktop und Tablet bleiben, wie sie sind.
+   Im Einschub bleibt stehen, was okit-chat-keep trägt oder gerade is-open ist (ein Wirt, der beim Tippen einen eigenen Knopf zum Aufklappen anbietet, settings-assistant). */
+.is-phone .okit-hub-root.okit-chat-typing > .okit-hub-tabs, .is-phone .okit-hub-root.okit-chat-typing > .okit-hub-bar { display: none; }
+.is-phone .okit-chat.okit-chat-typing > .okit-chat-header, .is-phone .okit-chat.okit-chat-typing > .okit-chat-composer > .okit-model-bar { display: none; }
+.is-phone .okit-chat.okit-chat-typing > .okit-chat-composer > .okit-chat-composer-extra > :not(.is-open):not(.okit-chat-keep) { display: none; }
 /* Ans Ende UND mit der Wurzelklasse davor: die Regeln oben setzen display auf flex, und bei gleicher Spezifität gewönne die spätere. Im Fake-DOM der Tests
    unsichtbar, im echten Renderer blieb der Verlauf unter dem Leerzustand stehen (Pilot, 2026-10-23). */
 .okit-chat .okit-chat-hidden { display: none; }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/obsidian/chat-window.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/obsidian/chat-window.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /**
  * Chat-Fenster (UI-STANDARD §8, Baustein 12): Verlauf, Eingabe, Ablauf, Abbruch, Fehlerzeile und Leerzustand eines Fach-Chats.
  *
@@ -48,6 +48,11 @@
  *    Gespräch in die Datei des alten); „im Verlauf abgelegt“ steht nur da, wenn die Datei den Stand hat (sonst fragt Neu „trotzdem neu?“); `win.clear()` selbst bleibt unbedingt
  *    (Wirte und Treiber rufen es). Aufbewahrung 0 heißt kein Verlauf: dann fragt Neu mit `confirmAction`. Ändert der Wirt die Aufbewahrung, ruft er `refresh()` (der Knopf folgt dort).
  *    `destroy()` speichert nicht: der Stand der letzten Runde ist schon da.
+ * 8. **Beim Tippen am Telefon klappt das Fenster ein.** Solange die Eingabe den Fokus hat, tragen Wurzel und `.okit-hub-root` darüber die Klasse
+ *    `okit-chat-typing`; `CHAT_WINDOW_CSS` blendet dann unter `.is-phone` Tab-Leiste des Hubs, Kopf, Modellzeile und die Kinder des `composer`-Einschubs aus
+ *    (am Desktop und am Tablet ändert sich nichts). Der Auslöser ist der Fokus, nicht die Fensterhöhe (am iPhone bleibt `innerHeight` bei offener Tastatur gleich).
+ *    Aufgeklappt wird erst nach dem Loslassen und einer kurzen Frist, damit der Tipp, der den Fokus nahm (Senden, Stopp, Quelle unter der Antwort), sein Ziel
+ *    noch an derselben Stelle trifft. Was beim Tippen stehen soll, trägt im Einschub `okit-chat-keep`, oder `is-open`, solange der Nutzer es selbst aufgeklappt hat.
  */
 
 import { Notice, setIcon, type App } from "obsidian";
@@ -59,9 +64,7 @@ import { realClock, type ClockPort } from "./clock";
 import { resolveChatWindowStrings, type ChatWindowStrings, type ChatWindowStringsOverride } from "./chat-window-strings";
 import { noEndpointText, resolveLlmConnectionStrings, transportMissingText } from "./llm-connection-strings";
 import type { SourceKind } from "../kit/endpoint-source";
-import { errorMessageFromText } from "../kit/error_body";
 import { errorMessage } from "../kit/error-message";
-import { redactText, SECRET_REDACT_RULES } from "../kit/redact";
 import {
   EMPTY_CHAT, abortAnswer, addExt, addUser, appendAnswer, canRetry, chatRounds, clearChat, failAnswer, finishAnswer, historyForModel, parseChatHistory,
   resetAnswerText, retryLast, setAnswerMeta, startAnswer, updateExt,
@@ -76,7 +79,7 @@ import { markChatHost } from "./chat-host";
 import { confirmAction } from "./confirm";
 import { isRecord } from "../kit/is-record";
 import { createRunSlot, type Run } from "../kit/run-slot";
-import { capText } from "../kit/text-clip";
+import { networkReason, secondsFromDetail, serverReason } from "./chat-error-text";
 
 export type { ChatAnswerEntry, ChatExtEntry, ChatHistory, ChatModelMessage, JsonValue } from "../kit/chat-history";
 
@@ -84,7 +87,6 @@ export type { ChatAnswerEntry, ChatExtEntry, ChatHistory, ChatModelMessage, Json
 /** Takt der Zeitanzeige neben der Zustandszeile. */
 const TIMER_TICK_MS = 100;
 /** Höchstlänge der Server-Begründung in der Fehlerzeile (ohne das „…“). */
-const MAX_SERVER_REASON = 200;
 
 export interface ChatSendHandlers {
   signal: AbortSignal;
@@ -104,7 +106,7 @@ export type ChatSendResult =
   | { ok: true; content: string; reasoning?: string; truncated?: boolean }
   | {
     ok: false; kind: string; partial?: string; status?: number; detail?: string; body?: string;
-    source?: { kind: SourceKind }; reason?: string; transport?: string;
+    source?: { kind: SourceKind }; reason?: string; transport?: string; timeoutSeconds?: number;
   };
 
 export type ChatSendFailure = Extract<ChatSendResult, { ok: false }>;
@@ -242,28 +244,62 @@ interface RoundView {
   stepsEl: HTMLElement;
 }
 
-/** Eine Zeile, höchstens `MAX_SERVER_REASON` Zeichen plus „…“. */
-function oneLine(text: string): string {
-  return capText(text.replace(/\s+/g, " ").trim(), MAX_SERVER_REASON);
-}
+/** Zustandsklasse an der Wurzel und am Hub darüber, solange die Eingabe den Fokus hat. */
+export const TYPING_CLASS = "okit-chat-typing";
+/** So lange bleibt das Fenster nach dem Fokusverlust (und nach dem Loslassen) eingeklappt: der `click`, der den Fokus genommen hat, muss sein Ziel noch am alten Platz treffen. */
+const TYPING_RELEASE_MS = 300;
 
-/** Die Begründung des Servers aus einem HTTP-Ergebnis: Feld-Kaskade über `body`, sonst `detail`; `""` ohne Verwertbares. */
-function serverReason(r: ChatSendFailure): string {
-  const fromBody = r.body !== undefined && r.body.trim() !== "" ? (errorMessageFromText(r.body.trim()) ?? r.body) : "";
-  const raw = fromBody !== "" ? fromBody : (r.detail ?? "");
-  return oneLine(raw);
-}
-
-/** Das Detail eines Netzfehlers (`e.message` des Transports) für die Zeile: erst durch die Schwärzung des Kits (Schlüssel, Token, Bearer, PEM), dann eine Zeile,
- *  gekürzt. Die Reihenfolge ist Absicht: nach dem Kürzen schnitte die Grenze ein Token mittendurch, und der Rest erkennt kein Muster mehr. `""` ohne Verwertbares. */
-function networkReason(r: ChatSendFailure): string {
-  return oneLine(redactText(r.detail ?? "", [...SECRET_REDACT_RULES]).text);
-}
-
-/** Die Frist aus `detail` („no data for 600s“); `undefined`, wenn sie nicht zu lesen ist. */
-function secondsOf(detail: string | undefined): number | undefined {
-  const m = /(\d+(?:\.\d+)?)\s*s\b/.exec(detail ?? "");
-  return m?.[1] !== undefined ? Number(m[1]) : undefined;
+/** Hält `okit-chat-typing` (`TYPING_CLASS`) an `rootEl` und am `.okit-hub-root` darüber, solange `inputEl` den Fokus hat; gibt die Abmeldung zurück (Pflicht beim Abbau).
+ *  Was die Klasse ausblendet, entscheidet allein die CSS. `CHAT_WINDOW_CSS` trifft nur die Hub-Leisten und `.okit-chat`-Fenster: wer sein Chat-Fenster von Hand baut, schreibt die
+ *  Regeln für die eigenen Elemente selbst, unter `.is-phone` (Muster: `.is-phone .mein-chat.okit-chat-typing > .mein-kopf { display: none; }`); Desktop und Tablet bleiben. */
+export function watchTyping(rootEl: HTMLElement, inputEl: HTMLElement, clock: ClockPort = realClock): () => void {
+  let hubRoot: HTMLElement | null = null;
+  let timer: number | null = null;
+  let blurred = false;
+  let pointerDown = false;
+  // Das Loslassen kann außerhalb des Fensters geschehen; das Fake-DOM der Tests kennt kein `ownerDocument`.
+  const upTarget: EventTarget = (rootEl as { ownerDocument?: Document }).ownerDocument ?? rootEl;
+  const cancel = (): void => { if (timer !== null) clock.clearTimeout(timer); timer = null; };
+  const collapse = (on: boolean): void => {
+    rootEl.toggleClass(TYPING_CLASS, on);
+    if (on) {
+      // Aufwärts über parentElement statt `closest` (Fake-DOM); erst beim Fokus, dann hängt das Fenster sicher im Hub.
+      let el = rootEl.parentElement;
+      while (el !== null && !el.classList.contains("okit-hub-root")) el = el.parentElement;
+      hubRoot = el;
+    }
+    hubRoot?.classList.toggle(TYPING_CLASS, on);
+  };
+  const release = (): void => {
+    cancel();
+    timer = clock.setTimeout(() => {
+      timer = null;
+      if (pointerDown) return; // `onUp` setzt die Frist neu
+      blurred = false;
+      collapse(false);
+    }, TYPING_RELEASE_MS);
+  };
+  const onFocus = (): void => { cancel(); blurred = false; collapse(true); };
+  const onBlur = (): void => { blurred = true; release(); };
+  const onUp = (): void => {
+    pointerDown = false;
+    upTarget.removeEventListener("pointerup", onUp, true);
+    upTarget.removeEventListener("pointercancel", onUp, true);
+    if (blurred) release();
+  };
+  const onDown = (): void => {
+    pointerDown = true;
+    upTarget.addEventListener("pointerup", onUp, true);
+    upTarget.addEventListener("pointercancel", onUp, true);
+  };
+  inputEl.addEventListener("focus", onFocus);
+  inputEl.addEventListener("blur", onBlur);
+  rootEl.addEventListener("pointerdown", onDown, true);
+  return () => {
+    if (pointerDown) onUp();
+    cancel();
+    collapse(false);
+  };
 }
 
 function isAbortError(e: unknown): boolean {
@@ -395,6 +431,7 @@ export function buildChatWindow(parent: HTMLElement, opts: ChatWindowOptions): C
   };
 
   const focusInput = (): void => { inputEl.focus(); };
+  const unwatchTyping = watchTyping(rootEl, inputEl, clock);
 
   // ── Kopieren ────────────────────────────────────────────────────────────────────────────────────
   // Der Knopf ist der Baustein `createCopyButton` (0.86.0); `okit-chat-copy` bleibt als Griff für Tests, Treiber und die Regeln der Konsumenten.
@@ -866,7 +903,7 @@ export function buildChatWindow(parent: HTMLElement, opts: ChatWindowOptions): C
     const error: ChatError = { kind: r.kind };
     if (r.status !== undefined) error.status = r.status;
     if (r.kind === "timeout") {
-      const seconds = secondsOf(r.detail);
+      const seconds = r.timeoutSeconds ?? secondsFromDetail(r.detail);
       if (seconds !== undefined) error.seconds = seconds;
     } else if (r.kind === "http") {
       const reason = serverReason(r);
@@ -1061,6 +1098,7 @@ export function buildChatWindow(parent: HTMLElement, opts: ChatWindowOptions): C
     headerOff = null;
     composerOff = null;
     for (const off of offs) callOff(off);
+    unwatchTyping();
     unmarkHost();
     rootEl.remove();
   };
@@ -1213,6 +1251,12 @@ export const CHAT_WINDOW_CSS = `
    war 52 statt 62 px, die Fußzeile lag 10 px unter der Leiste (Pilot model-bar-hinweis, 390 x 760 und 390 x 560). Darum max(env(), --size-4-3): am iPhone mit Home-Leiste (34 px) bleibt die Reserve 86 px wie in der
    Realprobe, ohne Home-Leiste 64 px. Die Emulation setzt nur die Variable auf 34 px (body.emulate-mobile), env() bleibt dort 0: ein Pilot stellt die Variable auf env() zurück, sonst misst er ein Gerät, das es nicht gibt. */
 .is-mobile.is-floating-nav .mod-root .view-content.okit-chat-host { box-sizing: border-box; padding-bottom: max(0px, calc(var(--navbar-height) + max(env(safe-area-inset-bottom), var(--size-4-3)) - 10 * var(--keyboard-height, 0px))); }
+/* Beim Tippen am Telefon (W46, Realprobe 2026-12-03: über der Tastatur blieb eine Zeile Antwort): solange die Eingabe den Fokus hat, weichen Tab-Leiste des Hubs, Kopf, Modellzeile und alles im Einschub über dem Textfeld
+   (Kontextzeile, Chips). Das Fenster setzt okit-chat-typing an sich und am Hub darüber und nimmt es erst nach dem Tipp wieder weg, der den Fokus genommen hat. Nur .is-phone: Desktop und Tablet bleiben, wie sie sind.
+   Im Einschub bleibt stehen, was okit-chat-keep trägt oder gerade is-open ist (ein Wirt, der beim Tippen einen eigenen Knopf zum Aufklappen anbietet, settings-assistant). */
+.is-phone .okit-hub-root.okit-chat-typing > .okit-hub-tabs, .is-phone .okit-hub-root.okit-chat-typing > .okit-hub-bar { display: none; }
+.is-phone .okit-chat.okit-chat-typing > .okit-chat-header, .is-phone .okit-chat.okit-chat-typing > .okit-chat-composer > .okit-model-bar { display: none; }
+.is-phone .okit-chat.okit-chat-typing > .okit-chat-composer > .okit-chat-composer-extra > :not(.is-open):not(.okit-chat-keep) { display: none; }
 /* Ans Ende UND mit der Wurzelklasse davor: die Regeln oben setzen display auf flex, und bei gleicher Spezifität gewönne die spätere. Im Fake-DOM der Tests
    unsichtbar, im echten Renderer blieb der Verlauf unter dem Leerzustand stehen (Pilot, 2026-10-23). */
 .okit-chat .okit-chat-hidden { display: none; }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte von Settings Assistant (UI-STANDARD §10): EN kanonisch, DE vollständig. */
 export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "plugin.name": "Settings Assistant",
@@ -54,6 +54,10 @@ export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "set.shared.outputDestination.desc": "Where the export plugins put their files. “Not set”: each plugin uses its own setting.",
   "set.shared.outputDestination.invalid": "The stored value is not a known destination, so nothing is shared. Choose one.",
   "set.shared.outputDestination.unset": "Not set",
+  "set.shared.settingsLayout": "Settings layout in all plugins",
+  "set.shared.settingsLayout.desc": "How large settings pages are arranged. “Each plugin decides”: every plugin uses its own setting.",
+  "set.shared.settingsLayout.invalid": "The stored value is not a known layout, so nothing is shared. Choose one.",
+  "set.shared.settingsLayout.unset": "Each plugin decides",
   "set.shared.outputFolder.desc": "Vault folder for the destination “Custom folder”. Leave empty and each plugin uses its own setting.",
   "set.snapshots": "Snapshots",
   "set.snapshots.desc": "Backups before every change, and how long they stay",
@@ -186,6 +190,10 @@ export const SETTINGS_ASSISTANT_STRINGS_DE: Record<string, string> = {
   "set.shared.outputDestination.desc": "Wohin die Export-Plugins ihre Dateien legen. „Nicht gesetzt“: jedes Plugin nutzt seine eigene Einstellung.",
   "set.shared.outputDestination.invalid": "Der gespeicherte Wert ist kein bekanntes Ziel, deshalb wird nichts geteilt. Bitte neu wählen.",
   "set.shared.outputDestination.unset": "Nicht gesetzt",
+  "set.shared.settingsLayout": "Aufbau der Einstellungen in allen Plugins",
+  "set.shared.settingsLayout.desc": "So sind große Einstellungsseiten gegliedert. „Jedes Plugin selbst“: jedes Plugin nutzt seine eigene Einstellung.",
+  "set.shared.settingsLayout.invalid": "Der gespeicherte Wert ist kein bekannter Aufbau, deshalb wird nichts geteilt. Bitte neu wählen.",
+  "set.shared.settingsLayout.unset": "Jedes Plugin selbst",
   "set.shared.outputFolder.desc": "Vault-Ordner für das Ziel „Eigener Ordner“. Leer: jedes Plugin nutzt seine eigene Einstellung.",
   "set.snapshots": "Schnappschüsse",
   "set.snapshots.desc": "Sicherungen vor jeder Änderung und wie lange sie bleiben",

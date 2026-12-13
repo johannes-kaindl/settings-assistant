@@ -1,9 +1,9 @@
-// vendored from obsidian-kit@0.144.0, src/obsidian/run-restore-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/obsidian/run-restore-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Dialog „Lauf zurückholen“ (Welle 42, K-A, Design Runde A, F2). Herkunft: settings-assistant `src/obsidian/restore-modal.ts` (hier im Kit unter `src/apps/settings-assistant/`, bestes Exemplar laut Spec),
 // gehoben mit dem Ablauf aus `apply-service.ts`/`snapshots.ts` (Sicherungslauf davor, `force` nur für angehakte geänderte Dateien, beim ersten Fehler anhalten).
 //
 // - **Eine Zeile je Datei.** Unveränderte Dateien sind angehakt, geänderte, ungeprüfte und seither gelöschte nicht — anhaken heißt bewusst überschreiben (`force`). Der Zustand steht als Text, nie nur als Farbe.
-//   Zeilen, die nie geholt werden dürfen (`taken`, `missing`, `blocked`), haben keinen Haken.
+//   Zeilen, die nie geholt werden dürfen (`taken`, `missing`, `blocked`), haben keinen Haken; ebenso `linked`: das Zurückschieben würde abgewiesen, weil eine verlinkende Notiz kein UTF-8 ist (der Zusatz nennt sie).
 // - **Kanon (UI-STANDARD §8 Confirm-Modal):** Abbrechen links, Bestätigen rechts, nativer Container; Schließen heißt Abbrechen (`null`).
 // - **`restoreRunInteractive`** ist der ganze Weg: Plan (`restoreRun` mit `dryRun`), Dialog, **Sicherungslauf** (`origin: "restore:<id>"`) über jeden Pfad, den das Zurückholen anfasst, erst dann Zurückholen
 //   mit `only` und `force` für die angehakten, `stopOnError`. Scheitert die Sicherung, wird nichts zurückgeholt. Der Sicherungslauf steht danach selbst in der Liste und lässt sich zurückholen.
@@ -12,13 +12,16 @@
 //   selbst und nutzt nur den Dialog.
 // - **Der bestätigte Plan bindet das Schreiben.** Manifest und Vorabstände werden einmal gelesen (`readCheckedRun`); Plan, Dialog und Schreiben benutzen genau diesen Stand (`checked`), ein Tausch bei offenem
 //   Dialog (Sync, geteilter Vault) wirkt nicht. Geschrieben wird nur über genau dem Stand, den der Sicherungslauf gesehen hat (eine Änderung dazwischen bleibt stehen und steht in `failed`).
+// - **Versiegelt (`seal`, `run-snapshot`):** Plan, Dialog, Sicherungslauf und Zurückholen lesen und schreiben versiegelt. Lässt sich der Lauf nicht öffnen, fragt der Dialog nur, ob er verworfen
+//   werden soll (`status: "sealed"`); ohne `seal` wird nichts angeboten, er scheitert nur. Ein einzelner Vorabstand, der sich nicht öffnen lässt, steht als `missing` ohne Haken.
 // - **Nur Text** (Ausnahmen: eine vom Lauf angelegte Binärdatei mit unverändertem Byte-Hash wird als Zeile angeboten und gelöscht, der Sicherungslauf sichert sie nicht; `bareBinaryMoves`: ein reines Verschieben nimmt eine Binärdatei mit, der Sicherungslauf hält dann nur den Zug fest). Liegt an einem Ort eines Eintrags eine Datei, deren Bytes kein UTF-8 sind, heißt die Zeile `not-text` und hat keinen Haken: sie wird weder gesichert noch überschrieben noch gelöscht.
 
 import { ButtonComponent, Modal, Notice, Setting, type App } from "obsidian";
 import { errorMessage } from "../kit/error-message";
+import { confirmAction } from "./confirm";
 import type { RunRestoreStep } from "../kit/run-manifest";
 import { readCurrentText } from "./file-snapshot";
-import { type CheckedRun, type RestoreRunResult, type RunSnapshotIo, type RunSnapshotOptions, isOwnBinaryDelete, readCheckedRun, restorePathRule, restoreRun, startRunSnapshot, vaultRunIo } from "./run-snapshot";
+import { type CheckedRun, type RestoreRunResult, type RunSnapshotIo, type RunSnapshotOptions, RunLockedError, RunUnavailableError, SealedRunError, discardRun, isOwnBinaryDelete, readCheckedRun, restorePathRule, restoreRun, startRunSnapshot, vaultRunIo } from "./run-snapshot";
 import { type RunRestoreRowState, type RunRestoreStrings, type RunRestoreStringsOverride, resolveRunRestoreStrings } from "./snapshot-strings";
 
 export interface RunRestoreRow {
@@ -48,6 +51,8 @@ class RunRestoreModal extends Modal {
   private refresh(): void {
     const n = this.chosen().size;
     this.applyBtn?.setButtonText(this.strings.apply(n)).setDisabled(n === 0);
+    // Gesperrt auch ohne Hauptknopf-Farbe: die Deckkraft allein (0.7) las sich im dunklen Thema wie ein aktiver Knopf.
+    this.applyBtn?.buttonEl.toggleClass("mod-cta", n > 0);
   }
 
   onOpen(): void {
@@ -104,12 +109,19 @@ async function planRows(
   const permitted = manifest.entries.filter((e) => allow(e.path) && (e.movedFrom === undefined || allow(e.movedFrom)));
   const plan = await restoreRun(app, { ...run, dryRun: true, only: permitted.map((e) => e.path), checked, allowPath: allow });
   const steps = new Map(plan.steps.map((s) => [s.path, s]));
+  const linked = new Map((plan.linkerBlocked ?? []).map((b) => [b.path, b.linkers]));
   const rows: RunRestoreRow[] = [];
   for (const e of manifest.entries) {
     const step = steps.get(e.path);
+    if (run.seal && e.saved !== null && !checked.saved.has(e.saved) && permitted.includes(e)) { rows.push({ path: e.path, decision: "missing", checked: false }); continue; }
     if (step === undefined) { rows.push({ path: e.path, decision: "blocked", checked: false }); continue; }
     const row = toRow(step, strings);
     if (row === null) continue;
+    const linkers = linked.get(e.path);
+    if (linkers !== undefined && selectable(row)) {
+      rows.push({ path: row.path, decision: "linked", checked: false, note: linkers.length > 3 ? `${linkers.slice(0, 3).join(", ")} (+${linkers.length - 3})` : linkers.join(", ") });
+      continue;
+    }
     // Eine vom Lauf angelegte Binärdatei, deren Bytes unverändert sind, bleibt eine gewöhnliche Zeile (Byte-Hash als Nachweis, nichts zu sichern).
     const ownBinary = isOwnBinaryDelete(e, step);
     rows.push(selectable(row) && !ownBinary && !(run.bareBinaryMoves === true && onlyMoves(step)) && (await anyBinary(app, touched(step))) ? { path: row.path, decision: "not-text", checked: false } : row);
@@ -159,6 +171,8 @@ export interface RunRestoreInteractiveOptions extends RunSnapshotOptions {
   allowPath?: (path: string) => boolean;
   /** Ersetzt den Dialog (Tests). */
   confirm?: (rows: RunRestoreRow[]) => Promise<Set<string> | null>;
+  /** Ersetzt die Frage „Lauf verwerfen?“ bei einem versiegelten Lauf, der sich nicht öffnen lässt (Tests). */
+  confirmDiscard?: () => Promise<boolean>;
   /** Zeitpunkt des Sicherungslaufs. */
   now?: Date;
   /** `false`: keine eigene Meldung „n Datei(en) zurückgeholt“ nach dem Zurückholen (der Träger meldet das Ergebnis selbst, sonst stünden zwei Meldungen nacheinander). Vorgabe: Meldung. */
@@ -168,6 +182,8 @@ export interface RunRestoreInteractiveOptions extends RunSnapshotOptions {
 export type RunRestoreOutcome =
   | { status: "restored"; restored: string[]; refused: RestoreRunResult["refused"]; failed: RestoreRunResult["failed"]; skipped: string[]; safetyId: string }
   | { status: "nothing" }
+  /** Nur mit versiegeltem Lauf: er lässt sich nicht öffnen; `discarded`, wenn der Nutzer ihn verworfen hat. */
+  | { status: "sealed"; discarded: boolean }
   | { status: "cancelled" }
   | { status: "failed"; message: string };
 
@@ -175,15 +191,27 @@ export type RunRestoreOutcome =
 export async function restoreRunInteractive(app: App, o: RunRestoreInteractiveOptions): Promise<RunRestoreOutcome> {
   const strings = resolveRunRestoreStrings(o.strings);
   const fail = (error: unknown): RunRestoreOutcome => {
-    const message = errorMessage(error);
-    new Notice(strings.failed(message));
+    // Versiegelt: eine fremde Meldung kann Pfade nennen.
+    const message = o.seal && !(error instanceof SealedRunError) ? "sealed run: restoring failed" : errorMessage(error);
+    // Nur gerade nicht zu lesen: Hinweis statt Fehlertext, nie ein Verwerfen.
+    new Notice(error instanceof RunUnavailableError ? strings.sealedUnavailable : strings.failed(message));
     return { status: "failed", message };
   };
-  const { strings: _strings, allowPath, confirm, now, id, notify, ...run } = o;
+  const { strings: _strings, allowPath, confirm, confirmDiscard, now, id, notify, ...run } = o;
   const allow = restorePathRule(app, { pluginId: run.pluginId, id, allowPath });
   try {
     // Der hier gelesene Stand ist der geprüfte: Plan, Dialog und Schreiben benutzen genau ihn (`checked`).
-    const checked = await readCheckedRun(app, { ...run, id, allow });
+    let checked: CheckedRun;
+    try {
+      checked = await readCheckedRun(app, { ...run, id, allow });
+    } catch (error) {
+      // Ohne `seal` ist nicht gesagt, dass der Lauf unlesbar ist (nur, dass dieser Aufrufer ihn nicht öffnen kann): dann kein Verwerfen.
+      if (!(error instanceof RunLockedError) || run.seal === undefined) throw error;
+      const ask = confirmDiscard ?? (() => confirmAction(app, { title: strings.sealedTitle, message: strings.sealedBody, confirmLabel: strings.sealedDiscard, cancelLabel: strings.cancel }));
+      const discarded = await ask();
+      if (discarded) await discardRun(app, { ...run, id });
+      return { status: "sealed", discarded };
+    }
     const { rows, steps } = await planRows(app, { ...run, id }, checked, allow, strings);
     if (rows.length === 0) { new Notice(strings.nothing); return { status: "nothing" }; }
     const chosen = await (confirm ?? ((r) => openRunRestoreModal(app, r, { strings: o.strings })))(rows);
@@ -204,6 +232,8 @@ export async function restoreRunInteractive(app: App, o: RunRestoreInteractiveOp
     const recording: RunSnapshotIo = {
       read: (path) => io.read(path),
       write: (path, text) => { tried.add(path); return io.write(path, text); },
+      ...(io.create ? { // Erst nach dem Anlegen als angefasst zählen: scheitert es an einer fremden Datei, gehört deren Inhalt nicht dem Zurückholen (sonst räumte ein Zurückholen des Sicherungslaufs sie weg).
+      create: async (path: string, text: string) => { await io.create?.(path, text); tried.add(path); } } : {}),
       remove: (path) => { tried.add(path); return io.remove(path); },
       rename: (from, to) => { tried.add(from); tried.add(to); return io.rename(from, to); },
     };

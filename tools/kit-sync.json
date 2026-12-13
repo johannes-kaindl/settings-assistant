@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.144.0"
+      "ref": "0.153.0"
     },
     "code-kit": {
-      "ref": "0.119.0"
+      "ref": "0.124.0"
     }
   },
   "targets": [
@@ -83,7 +83,10 @@
         "fence-body",
         "debounce",
         "embed-prefix",
-        "run-slot"
+        "run-slot",
+        "decode-entities",
+        "iso-date",
+        "llm-answer"
       ]
     },
     {
@@ -104,7 +107,9 @@
         "block-writer",
         "note-edit",
         "link-retarget",
-        "output-target"
+        "output-target",
+        "link-sources",
+        "unknown-overrides"
       ],
       "rewrite": [
         [
@@ -186,7 +191,9 @@
         "setting-status",
         "settings-overview",
         "shared-settings",
-        "non-utf8-linkers"
+        "non-utf8-linkers",
+        "chat-error-text",
+        "number-setting"
       ],
       "rewrite": [
         [

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.144.0, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Wirt des Chat-Fensters (obsidian-kit `buildChatWindow`, UI-STANDARD § 8 Baustein 12) und der Modellzeile (`buildModelBar`, Baustein 15).
 // Hier steht nur, was dieses Plugin selbst sagt: Kontext und Prompt (`prepareAsk`), Chips der Plugin-Auswahl, Vorschlagsblöcke und „Sent context“ unter
 // der Antwort. Den Linkschutz trägt der `domGuard` des Kit-Fensters. Verlauf, Eingabe, Abbruch, Fehlerzeile und Kopieren trägt das Kit.
@@ -159,6 +159,8 @@ export class SettingsChatHost extends ItemView {
     // Nur Namen und Pfade, nie Werte: der Prompt ist aus `buildContext` und enthält keine geheimen Werte.
     h.setMeta(prep.sent);
     return d.llm.complete({ messages: prep.messages }, {
+      // Antworten nennen Werte, die der Nutzer übernimmt: geschützte Bindestriche und schmale Leerzeichen bleiben stehen.
+      normalizeChars: false,
       signal: h.signal,
       onToken: (text) => { h.onToken(text); },
       onReasoning: (text) => { h.onReasoning(text); },

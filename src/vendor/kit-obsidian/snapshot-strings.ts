@@ -1,11 +1,11 @@
-// vendored from obsidian-kit@0.144.0, src/obsidian/snapshot-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.153.0, src/obsidian/snapshot-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte (EN/DE) für das Zurückholen von Ständen: der Dialog je Lauf (`run-restore-modal`) und „Stände dieser Datei“ (`snapshot-browser`). Muster wie `redline-strings`:
  *  `strings: { lang: "de", title: "…" }` ist ein Teil-Merge über dem Default der Sprache; `state` wird je Eintrag zusammengeführt.
  *  Die Texte des Dialogs je Lauf stammen aus settings-assistant (`restore.*`), „seit dem Anwenden“ heißt hier „seit dem Lauf“. */
 import type { RunRestoreDecision } from "../kit/run-manifest";
 
-/** Zustand einer Zeile im Dialog: die Entscheidung des Rückhol-Plans ohne `done`, dazu `blocked` (der Pfad darf nicht beschrieben werden) und `not-text` (die Datei ist kein UTF-8-Text und bleibt, wie sie ist). */
-export type RunRestoreRowState = Exclude<RunRestoreDecision, "done"> | "blocked" | "not-text";
+/** Zustand einer Zeile im Dialog: die Entscheidung des Rückhol-Plans ohne `done`, dazu `blocked` (der Pfad darf nicht beschrieben werden), `not-text` (die Datei ist kein UTF-8-Text und bleibt, wie sie ist) und `linked` (eine verlinkende Notiz ist kein UTF-8, deshalb wird nicht zurückgeschoben). */
+export type RunRestoreRowState = Exclude<RunRestoreDecision, "done"> | "blocked" | "not-text" | "linked";
 
 export interface RunRestoreStrings {
   title: string;
@@ -19,6 +19,12 @@ export interface RunRestoreStrings {
   /** Zusatz zur Zeile: der Lauf hat die Datei verschoben. */
   movesBack: (to: string) => string;
   nothing: string;
+  /** Ein versiegelter Lauf, der sich nicht öffnen lässt: Titel, Erklärung und Knopf der Frage. */
+  sealedTitle: string;
+  sealedBody: string;
+  sealedDiscard: string;
+  /** Versiegelter Lauf, der gerade nicht zu lesen ist (`RunUnavailableError`). */
+  sealedUnavailable: string;
   restored: (files: number, left: number) => string;
   failed: (message: string) => string;
 }
@@ -55,7 +61,7 @@ export interface SnapshotBrowserStrings {
   unchanged: string;
   stale: string;
   notText: string;
-  /** Binärdatei (`binary`): kein Vergleich, nur die Größen; Stand und heutige Datei in Bytes. */
+  /** `binary`: kein Vergleich, nur die Größen; Stand und heutige Datei in Bytes. Der Text nennt die Datei nicht „Binärdatei“: über diesen Weg laufen auch CSVs, die nur nicht in UTF-8 vorliegen. */
   binaryDiffers: (stand: string, today: string) => string;
   failed: (message: string) => string;
   runCreated: string;
@@ -66,6 +72,10 @@ export interface SnapshotBrowserStrings {
   allRuns: string;
   runsCommand: string;
   noRuns: string;
+  /** Zeile eines versiegelten Laufs, der sich nicht öffnen lässt. */
+  sealedRun: string;
+  /** Lauf in der Liste, dessen Zustand unbekannt ist (`RunInfo.unavailable`). */
+  sealedUnavailableRun: string;
 }
 
 export type RunRestoreStringsOverride = Partial<Omit<RunRestoreStrings, "state">> & { lang?: "en" | "de"; state?: Partial<Record<RunRestoreRowState, string>> };
@@ -85,10 +95,15 @@ export const RUN_RESTORE_STRINGS_EN: RunRestoreStrings = {
     missing: "no saved version — cannot be restored",
     blocked: "outside the notes of this vault — not restored",
     "not-text": "not a text file, so it cannot be saved first — left as it is",
+    linked: "cannot be moved back — a note linking to it is not UTF-8 text and would be damaged",
   },
   deletes: "created by this run — restoring deletes it",
   movesBack: (to) => `moves back to ${to}`,
   nothing: "Nothing to restore from this run.",
+  sealedTitle: "Run can no longer be read",
+  sealedBody: "This run is sealed and cannot be opened: the key has been replaced since, or its data is damaged. Discarding deletes the run for good.",
+  sealedDiscard: "Discard run",
+  sealedUnavailable: "This sealed run cannot be read right now: try again later, or unlock the plugin first. Nothing was discarded.",
   restored: (n, left) => (left === 0 ? `Restored ${n} file(s).` : `Restored ${n} file(s), ${left} left as they are.`),
   failed: (message) => `Restoring failed: ${message}`,
 };
@@ -107,10 +122,15 @@ export const RUN_RESTORE_STRINGS_DE: RunRestoreStrings = {
     missing: "kein gesicherter Stand — nicht zurückholbar",
     blocked: "außerhalb der Notizen dieses Vaults — wird nicht zurückgeholt",
     "not-text": "keine Textdatei, lässt sich nicht vorher sichern — bleibt, wie sie ist",
+    linked: "lässt sich nicht zurückschieben — eine verlinkende Notiz ist kein UTF-8-Text und nähme Schaden",
   },
   deletes: "von diesem Lauf angelegt — Zurückholen löscht sie",
   movesBack: (to) => `wird nach ${to} zurückverschoben`,
   nothing: "Dieser Lauf enthält nichts zum Zurückholen.",
+  sealedTitle: "Lauf nicht mehr lesbar",
+  sealedBody: "Dieser Lauf ist versiegelt und lässt sich nicht öffnen: Der Schlüssel wurde seither vorgedreht, oder die Daten sind beschädigt. Verwerfen löscht den Lauf endgültig.",
+  sealedDiscard: "Lauf verwerfen",
+  sealedUnavailable: "Dieser versiegelte Lauf ist gerade nicht lesbar: später erneut versuchen oder erst das Plugin entsperren. Es wurde nichts verworfen.",
   restored: (n, left) => (left === 0 ? `${n} Datei(en) zurückgeholt.` : `${n} Datei(en) zurückgeholt, ${left} bleiben, wie sie sind.`),
   failed: (message) => `Zurückholen fehlgeschlagen: ${message}`,
 };
@@ -144,7 +164,7 @@ export const SNAPSHOT_BROWSER_STRINGS_EN: SnapshotBrowserStrings = {
   unchanged: "Nothing to restore: the file already holds this version.",
   stale: "The file changed in the meantime; nothing was overwritten.",
   notText: "This is not a text file; the version cannot be shown or restored here.",
-  binaryDiffers: (stand, today) => `This is a binary file, so there is nothing to compare. This version: ${stand}. Today: ${today}. Restoring replaces the file with this version.`,
+  binaryDiffers: (stand, today) => `This file is not compared line by line. This version: ${stand}. Today: ${today}. Restoring replaces the file with this version.`,
   failed: (message) => `Could not do that: ${message}`,
   runCreated: "This run created the file; there is no earlier version of it.",
   runMoved: "This run only moved the file; its content was not saved, so there is nothing to compare.",
@@ -152,6 +172,8 @@ export const SNAPSHOT_BROWSER_STRINGS_EN: SnapshotBrowserStrings = {
   allRuns: "Saved runs",
   runsCommand: "Restore a run",
   noRuns: "No saved runs yet. One is saved before this plugin changes several files.",
+  sealedRun: "no longer readable",
+  sealedUnavailableRun: "not readable right now",
 };
 
 export const SNAPSHOT_BROWSER_STRINGS_DE: SnapshotBrowserStrings = {
@@ -183,7 +205,7 @@ export const SNAPSHOT_BROWSER_STRINGS_DE: SnapshotBrowserStrings = {
   unchanged: "Nichts zurückzuholen: Die Datei trägt diesen Stand schon.",
   stale: "Die Datei hat sich inzwischen geändert; nichts wurde überschrieben.",
   notText: "Das ist keine Textdatei; der Stand lässt sich hier weder zeigen noch zurückholen.",
-  binaryDiffers: (stand, today) => `Das ist eine Binärdatei, es gibt nichts zu vergleichen. Dieser Stand: ${stand}. Heute: ${today}. Zurückholen ersetzt die Datei durch diesen Stand.`,
+  binaryDiffers: (stand, today) => `Diese Datei wird nicht Zeile für Zeile verglichen. Dieser Stand: ${stand}. Heute: ${today}. Zurückholen ersetzt die Datei durch diesen Stand.`,
   failed: (message) => `Das ging nicht: ${message}`,
   runCreated: "Dieser Lauf hat die Datei angelegt; es gibt keinen früheren Stand.",
   runMoved: "Dieser Lauf hat die Datei nur verschoben; ihr Inhalt wurde nicht gesichert, es gibt nichts zu vergleichen.",
@@ -191,6 +213,8 @@ export const SNAPSHOT_BROWSER_STRINGS_DE: SnapshotBrowserStrings = {
   allRuns: "Gesicherte Läufe",
   runsCommand: "Lauf zurückholen",
   noRuns: "Noch keine gesicherten Läufe. Einer wird gesichert, bevor dieses Plugin mehrere Dateien ändert.",
+  sealedRun: "nicht mehr lesbar",
+  sealedUnavailableRun: "gerade nicht lesbar",
 };
 
 export function resolveRunRestoreStrings(override?: RunRestoreStringsOverride): RunRestoreStrings {
