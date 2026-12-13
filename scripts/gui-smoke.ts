@@ -434,7 +434,8 @@ async function warteAufDialog(cdps: Cdp[], timeoutMs = 8000): Promise<{ cdp: Cdp
       const info = await cdp.evaluate<DialogInfo | null>(`
         const m = document.querySelector(".modal-container .modal");
         if (!m) return null;
-        const cta = m.querySelector(".modal-button-container button.mod-cta");
+        // Ein gesperrter „Restore“-Knopf traegt seit obsidian-kit 0.153.0 kein mod-cta mehr (run-restore-modal), deshalb auch :disabled.
+        const cta = m.querySelector(".modal-button-container button.mod-cta, .modal-button-container button:disabled");
         return {
           title: m.querySelector(".modal-title")?.textContent?.trim() ?? "",
           text: m.textContent ?? "",
