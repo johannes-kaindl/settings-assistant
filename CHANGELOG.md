@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.21.0] — 2026-12-13
+
 ### Added
 
 - New shared value “Settings layout in all plugins”.
