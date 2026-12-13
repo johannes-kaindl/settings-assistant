@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - New shared value “Settings layout in all plugins”.
 
+### Changed
+
+- **Chats to keep** is a number field instead of a slider.
+
 ## [0.20.0] — 2026-12-10
 
 ### Security
