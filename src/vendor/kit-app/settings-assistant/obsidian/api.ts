@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { ApplyReport, RowOutcome } from "../core/apply-run";
 import { isValidPluginId, parseProfile } from "../core/profile";
@@ -8,8 +8,11 @@ import { redactFields, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { OBSIDIAN_FILES, isPlainObject, targetKey, type Json, type ObsidianFile, type SettingsProfile } from "../core/types";
 import { CURRENT_STAGE, isSelfPluginId, isWritable, targetPath } from "../core/write-policy";
 import type { ProviderCallOptions, ProviderConfirmPreview, ProviderResult, ToolLang } from "../../../kit/tool-provider";
+import { createToolRunner, type ConfirmedWrite } from "../../../kit/tool-runner";
+import type { ObjectSchema } from "../../../kit/validate-input";
+import { hasInvisible } from "../../../kit/visible-line";
 import { readConfig } from "./config-io";
-import { isInstalled } from "./plugin-host";
+import { isPluginInstalled } from "../../../kit-obsidian/plugin-host";
 import { snapshotRoot } from "./snapshots";
 import type { SharedValues } from "../core/shared-values";
 
@@ -48,11 +51,9 @@ export interface ApplyApiService {
 const FAILED: ApiError = { error: "failed" };
 const BAD_ARGS: ApiError = { error: "bad-args" };
 const ORIGIN_MAX = 80;
-// Steuer- und Formatzeichen (u. a. Zeilenumbrüche, U+2028/2029) sind im Herkunftsnamen nicht erlaubt.
-const ORIGIN_FORBIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 export function sanitizeOrigin(origin: unknown): string {
-  if (typeof origin !== "string" || origin.trim() === "" || origin.length > ORIGIN_MAX || ORIGIN_FORBIDDEN.test(origin)) return "api:unknown";
+  if (typeof origin !== "string" || origin.trim() === "" || origin.length > ORIGIN_MAX || hasInvisible(origin)) return "api:unknown";
   return `api:${origin}`;
 }
 
@@ -96,7 +97,11 @@ function toApiResult(report: ApplyReport): ApiApplyResult {
   };
 }
 
-const FILE_PARAM = { type: "string", enum: [...OBSIDIAN_FILES], description: "Obsidian config file (secrets are redacted)" };
+const FILE_PARAM = { type: "string" as const, enum: [...OBSIDIAN_FILES], description: "Obsidian config file (secrets are redacted)" };
+const READ_DESCRIPTION = "Read the current settings of one installed plugin or one Obsidian config file. Secret values are always redacted.";
+const READ_SCHEMA: ObjectSchema = { type: "object", properties: { plugin: { type: "string", description: "Plugin id" }, file: FILE_PARAM }, additionalProperties: false };
+const PROPOSE_DESCRIPTION = "Propose a settings profile. Settings Assistant shows its own diff dialog; nothing is written unless the user confirms there.";
+const PROPOSE_SCHEMA: ObjectSchema = { type: "object", properties: { profile: { type: "object", description: "Profile: { version: 1, plugins?: { <id>: {…} }, hotkeys?: {…}, notes?: { <path>: <reason> } }" } }, required: ["profile"], additionalProperties: false };
 
 export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiService; shared: SharedValues }): SettingsAssistantApi {
   const { app, service, shared } = deps;
@@ -118,7 +123,7 @@ export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiSe
       if (hasPlugin) {
         if (typeof rec.plugin !== "string" || !isValidPluginId(rec.plugin)) return BAD_ARGS;
         if (isSelfPluginId(rec.plugin)) return { error: "own-settings" };
-        if (!isInstalled(app, rec.plugin)) return { error: "not-installed" };
+        if (!isPluginInstalled(app, rec.plugin)) return { error: "not-installed" };
         path = targetPath({ kind: "plugin", id: rec.plugin }, app.vault.configDir);
       } else {
         const file = OBSIDIAN_FILES.find((f) => f === rec.file);
@@ -157,14 +162,14 @@ export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiSe
   const tools = (): ApiToolDefinition[] => [
     {
       name: "read_settings",
-      description: "Read the current settings of one installed plugin or one Obsidian config file. Secret values are always redacted.",
-      parameters: { type: "object", properties: { plugin: { type: "string", description: "Plugin id" }, file: FILE_PARAM }, additionalProperties: false },
+      description: READ_DESCRIPTION,
+      parameters: READ_SCHEMA,
       writes: false, confirms: "caller",
     },
     {
       name: "propose_settings",
-      description: "Propose a settings profile. Settings Assistant shows its own diff dialog; nothing is written unless the user confirms there.",
-      parameters: { type: "object", properties: { profile: { type: "object", description: "Profile: { version: 1, plugins?: { <id>: {…} }, hotkeys?: {…}, notes?: { <path>: <reason> } }" } }, required: ["profile"], additionalProperties: false },
+      description: PROPOSE_DESCRIPTION,
+      parameters: PROPOSE_SCHEMA,
       writes: true, confirms: "provider",
     },
   ];
@@ -180,73 +185,84 @@ export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiSe
     } catch { return FAILED; }
   }
 
-  // --- Werkzeugvertrag der Bibliothek (Kit `tool-provider`) -------------------------------------------------------------------------------------
+  // --- Werkzeugvertrag der Bibliothek (Kit `tool-runner`) ---------------------------------------------------------------------------------------
+  // Das Gerüst des Kits prüft die Argumente gegen das Schema, ruft `prepare` nur mit Bestätigungsfunktion des Wirts und schreibt nur in `run`, nachdem `confirm` genau `true` geliefert hat.
   // Die Sprache nennt der Wirt, den Text liefert das Plugin (Festlegung (b) des Vertrags); ohne Angabe Englisch wie die Werkzeugbeschreibungen.
-  const say = (opts: ProviderCallOptions | undefined, en: string, de: string): string => (opts?.lang === "de" ? de : en);
-  const failed = (message: string): ProviderResult => ({ ok: false, reason: "failed", message });
-  const badArgs = (field: string, message: string): ProviderResult => ({ ok: false, reason: "bad-args", field, message });
-  const needsConfirm = (message: string): ProviderResult => ({ ok: false, reason: "needs-confirm", message });
+  const say = (lang: ToolLang, en: string, de: string): string => (lang === "de" ? de : en);
+  const failed = (lang: ToolLang): ProviderResult => ({ ok: false, reason: "failed", message: say(lang, "Reading the settings failed.", "Das Lesen der Einstellungen ist fehlgeschlagen.") });
+  const busyResult = (lang: ToolLang): ProviderResult => ({ ok: false, reason: "unavailable", detail: "busy", message: say(lang, "Settings Assistant is busy with another run.", "Settings Assistant ist mit einem anderen Lauf beschäftigt.") });
+  const fail = (lang: ToolLang, en: string, de: string): ProviderResult => ({ ok: false, reason: "failed", message: say(lang, en, de) });
 
-  async function readTool(args: Record<string, unknown>, opts?: ProviderCallOptions): Promise<ProviderResult> {
+  async function readTool(args: Record<string, unknown>, lang: ToolLang): Promise<ProviderResult> {
     const r = await readSettings(args);
     if ("error" in r) {
       switch (r.error) {
-        case "bad-args": return badArgs("plugin", say(opts, "Give exactly one of `plugin` (a plugin id) or `file` (an Obsidian config file).", "Genau eines von `plugin` (Plugin-ID) oder `file` (Obsidian-Konfigurationsdatei) angeben."));
-        case "own-settings": return failed(say(opts, "The settings of Settings Assistant itself are not readable through the tools.", "Die Einstellungen von Settings Assistant selbst sind über die Werkzeuge nicht lesbar."));
-        case "not-installed": return failed(say(opts, "That plugin is not installed.", "Dieses Plugin ist nicht installiert."));
-        case "unreadable": return failed(say(opts, "The settings file could not be read.", "Die Einstellungsdatei ließ sich nicht lesen."));
-        default: return failed(say(opts, "Reading the settings failed.", "Das Lesen der Einstellungen ist fehlgeschlagen."));
+        case "bad-args": return { ok: false, reason: "bad-args", field: "plugin", message: say(lang, "Give exactly one of `plugin` (a plugin id) or `file` (an Obsidian config file).", "Genau eines von `plugin` (Plugin-ID) oder `file` (Obsidian-Konfigurationsdatei) angeben.") };
+        case "own-settings": return fail(lang, "The settings of Settings Assistant itself are not readable through the tools.", "Die Einstellungen von Settings Assistant selbst sind über die Werkzeuge nicht lesbar.");
+        case "not-installed": return fail(lang, "That plugin is not installed.", "Dieses Plugin ist nicht installiert.");
+        case "unreadable": return fail(lang, "The settings file could not be read.", "Die Einstellungsdatei ließ sich nicht lesen.");
+        default: return failed(lang);
       }
     }
     return { ok: true, content: JSON.stringify(r), data: r };
   }
 
-  async function proposeTool(args: Record<string, unknown>, opts?: ProviderCallOptions): Promise<ProviderResult> {
-    if (!("profile" in args)) return badArgs("profile", say(opts, "`profile` is required.", "`profile` ist erforderlich."));
+  /** Nebenwirkungsfreie Vorschau und der Schreibschritt; ohne Bestätigung des Wirts kommt der Runner nie hierher. */
+  async function proposeTool(args: Record<string, unknown>, lang: ToolLang): Promise<ProviderResult | ConfirmedWrite> {
     const p = toProfile(args.profile);
-    if (!("ok" in p)) return badArgs("profile", say(opts, `The profile is not valid (${p.error}).`, `Das Profil ist ungültig (${p.error}).`));
-    if (service.busy) return { ok: false, reason: "unavailable", detail: "busy", message: say(opts, "Settings Assistant is busy with another run.", "Settings Assistant ist mit einem anderen Lauf beschäftigt.") };
-    const confirm = opts?.confirm;
-    if (typeof confirm !== "function") return needsConfirm(say(opts, "Nothing was written: this tool needs the host to confirm first.", "Nichts geschrieben: dieses Werkzeug braucht zuerst die Bestätigung des Wirts."));
-
-    // Nebenwirkungsfreie Vorschau: nur Zielnamen und Pfade, nie Werte (Geheimnisse bleiben so draußen).
+    if (!("ok" in p)) return { ok: false, reason: "bad-args", field: "profile", message: say(lang, `The profile is not valid (${p.error}).`, `Das Profil ist ungültig (${p.error}).`) };
+    if (service.busy) return busyResult(lang);
+    // Nur Zielnamen und Pfade, nie Werte (Geheimnisse bleiben so draußen).
     const writable = (await service.plan(p.profile)).filter((row) => row.selectable);
-    if (writable.length === 0) return { ok: true, content: say(opts, "Nothing to change: every setting in the profile already has the proposed value or cannot be written.", "Nichts zu ändern: jede Einstellung im Profil hat schon den vorgeschlagenen Wert oder ist nicht schreibbar."), data: { results: [], snapshot: null } };
+    if (writable.length === 0) return { ok: true, content: say(lang, "Nothing to change: every setting in the profile already has the proposed value or cannot be written.", "Nichts zu ändern: jede Einstellung im Profil hat schon den vorgeschlagenen Wert oder ist nicht schreibbar."), data: { results: [], snapshot: null } };
     const targets = [...new Set(writable.map((row) => targetKey(row.target)))];
     const paths = [...new Set(writable.map((row) => targetPath(row.target, app.vault.configDir)))];
     const preview: ProviderConfirmPreview = {
       // Obergrenze der berührten Pfade: die Zieldateien und der Ordner des Schnappschusses, der vor dem ersten Schreiben angelegt wird.
       paths: [...paths, snapshotRoot(app)],
       summary: say(
-        opts,
+        lang,
         `Change ${writable.length} ${writable.length === 1 ? "setting" : "settings"} in ${targets.join(", ")}. Settings Assistant then shows its own diff dialog; nothing is written unless the user confirms there.`,
         `${writable.length} ${writable.length === 1 ? "Einstellung" : "Einstellungen"} in ${targets.join(", ")} ändern. Settings Assistant zeigt danach seinen eigenen Diff-Dialog; ohne Bestätigung dort wird nichts geschrieben.`,
       ),
     };
-    let granted = false;
-    try { granted = (await confirm(preview)) === true; } catch { granted = false; }
-    if (!granted) return needsConfirm(say(opts, "Nothing was written: the host did not confirm.", "Nichts geschrieben: der Wirt hat nicht bestätigt."));
-
-    // Es gibt keinen Parameter, der den eigenen Dialog überspringt: die Bestätigung des Wirts ersetzt ihn nicht.
-    const r = await service.applyInteractive(p.profile, sanitizeOrigin("propose_settings"));
-    if ("cancelled" in r) return needsConfirm(say(opts, "Nothing was written: the user declined in Settings Assistant's own diff dialog.", "Nichts geschrieben: der Nutzer hat im eigenen Diff-Dialog von Settings Assistant abgelehnt."));
-    if ("busy" in r) return { ok: false, reason: "unavailable", detail: "busy", message: say(opts, "Settings Assistant is busy with another run.", "Settings Assistant ist mit einem anderen Lauf beschäftigt.") };
-    if ("error" in r) return failed(say(opts, "Applying the profile failed.", "Das Anwenden des Profils ist fehlgeschlagen.")); // der Meldungstext des Dienstes bleibt im Plugin
-    const result = toApiResult(r);
-    const lines = result.results.map((x) => `${x.path} — ${x.outcome}`);
-    return { ok: true, content: lines.join("\n"), data: result };
+    return {
+      preview,
+      // Es gibt keinen Parameter, der den eigenen Dialog überspringt: die Bestätigung des Wirts ersetzt ihn nicht.
+      async run(): Promise<ProviderResult> {
+        const r = await service.applyInteractive(p.profile, sanitizeOrigin("propose_settings"));
+        if ("cancelled" in r) return { ok: false, reason: "needs-confirm", message: say(lang, "Nothing was written: the user declined in Settings Assistant's own diff dialog.", "Nichts geschrieben: der Nutzer hat im eigenen Diff-Dialog von Settings Assistant abgelehnt.") };
+        if ("busy" in r) return busyResult(lang);
+        if ("error" in r) return fail(lang, "Applying the profile failed.", "Das Anwenden des Profils ist fehlgeschlagen."); // der Meldungstext des Dienstes bleibt im Plugin
+        const result = toApiResult(r);
+        return { ok: true, content: result.results.map((x) => `${x.path} — ${x.outcome}`).join("\n"), data: result };
+      },
+    };
   }
 
-  async function executeTool(name: string, args: Record<string, unknown>, opts?: ProviderCallOptions): Promise<ProviderResult> {
-    try {
-      if (name !== "read_settings" && name !== "propose_settings") return { ok: false, reason: "unknown-tool", message: say(opts, `Unknown tool: ${name}`, `Unbekanntes Werkzeug: ${name}`) };
-      if (!isPlainObject(args)) return badArgs("args", say(opts, "The arguments must be an object.", "Die Argumente müssen ein Objekt sein."));
-      return name === "read_settings" ? await readTool(args, opts) : await proposeTool(args, opts);
-    } catch { return failed(say(opts, "The tool failed.", "Das Werkzeug ist fehlgeschlagen.")); }
-  }
+  const runner = createToolRunner({
+    tools: [
+      {
+        name: "read_settings",
+        writes: false,
+        define: () => ({ description: READ_DESCRIPTION, parameters: READ_SCHEMA }),
+        run: (args, lang) => readTool(args, lang),
+      },
+      {
+        name: "propose_settings",
+        writes: true,
+        define: () => ({ description: PROPOSE_DESCRIPTION, parameters: PROPOSE_SCHEMA }),
+        check: (args, lang) => {
+          const p = toProfile(args.profile);
+          return "ok" in p ? null : { field: "profile", message: say(lang, `The profile is not valid (${p.error}).`, `Das Profil ist ungültig (${p.error}).`) };
+        },
+        prepare: (args, lang) => proposeTool(args, lang),
+      },
+    ],
+  });
 
   const getShared = (key: string): string | null => shared.get(key);
   const onSharedChange = (key: string, cb: (value: string | null) => void): (() => void) => shared.subscribe(key, cb);
 
-  return { apiVersion: 1, version: 1, status, readSettings, planProfile, applyProfile, tools, execute, executeTool, getShared, onSharedChange };
+  return { apiVersion: 1, version: runner.version, status, readSettings, planProfile, applyProfile, tools, execute, executeTool: (name, args, opts) => runner.executeTool(name, args, opts), getShared, onSharedChange };
 }

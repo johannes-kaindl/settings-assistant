@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Schnappschuss je Lauf: Ablage, Liste, Altläufe, Ausdünnen und Zurückholen kommen aus dem Kit (`run-snapshot`). Hier stehen die Auswahl je Datei (Dialog)
 // und die Regel, dass Plugin-Konfigurationen nur bei abgeschaltetem Plugin geschrieben werden (`io` für `restoreRun`).
 import type { App } from "obsidian";
@@ -12,7 +12,7 @@ import type { GfsPolicy } from "../../../kit/rotation";
 import { errorMessage } from "../../../kit/error-message";
 import { escapeRegExp } from "../../../kit/regexp-escape";
 import { readConfig, removeConfig, writeConfig } from "./config-io";
-import { disablePlugin, enablePlugin, isPluginEnabled } from "./plugin-host";
+import { disablePlugin, enablePlugin, isPluginEnabled, type PluginSwitchResult } from "../../../kit-obsidian/plugin-host";
 
 const PLUGIN_ID = "settings-assistant";
 /** Läufe bis 0.14.0 liegen direkt unter `snapshots/<Zeit>/`; das Kit liest, holt zurück und dünnt sie dort mit den neuen (`snapshots/by-run/`) aus. */
@@ -76,6 +76,12 @@ export async function runRestore(app: App, dir: string, items: readonly RestoreI
   const io: RunSnapshotIo = {
     read: (path) => ports.read(path),
     write: (path, text) => cycled(path, () => ports.write(path, text)),
+    // Nur anlegen: unter `configDir` hat der Adapter kein „nur anlegen“, also geprüft, dann geschrieben (wie `vaultRunIo`). Geprüft wird VOR dem Abschalten des Plugins:
+    // eine Datei, die seit der Prüfung des Kits entstanden ist, bleibt; was das Plugin beim eigenen Abschalten schreibt, ersetzt der gesicherte Stand.
+    create: async (path, text) => {
+      if ((await ports.read(path)) !== null) throw new Error("File already exists.");
+      await cycled(path, () => ports.write(path, text));
+    },
     remove: (path) => cycled(path, () => ports.remove(path)),
     rename: () => Promise.reject(new Error("settings snapshots never move a file")),
   };
@@ -148,6 +154,12 @@ export async function loadRestoreItems(app: App, dir: string): Promise<RestoreIt
   return items;
 }
 
+/** Beim Schreiben der Datei eines Plugins wird es kurz entladen und wieder geladen, ohne den gespeicherten Zustand zu ändern (`persist: false`); das Plugin selbst schaltet es nie (`self`). Ein Fehlschlag hält den Lauf an wie der Wurf der alten Fassung. */
+const CYCLE = { self: PLUGIN_ID, persist: false } as const;
+function cycled(r: PluginSwitchResult): void {
+  if (!r.ok) throw new Error(r.code === "self" ? "self" : r.message);
+}
+
 export function makePorts(app: App, policy: GfsPolicy): ApplyPorts {
   // hotkeys.json wird wie jede andere Datei geschrieben: gemessen (Task 1) wirkt sie über vault.adapter ohne Neustart.
   return {
@@ -155,8 +167,8 @@ export function makePorts(app: App, policy: GfsPolicy): ApplyPorts {
     write: (path, text) => writeConfig(app, path, text),
     remove: (path) => removeConfig(app, path),
     isEnabled: (id) => isPluginEnabled(app, id),
-    disable: (id) => disablePlugin(app, id),
-    enable: (id) => enablePlugin(app, id),
+    disable: async (id) => { cycled(await disablePlugin(app, id, CYCLE)); },
+    enable: async (id) => { cycled(await enablePlugin(app, id, CYCLE)); },
     beginSnapshot: (paths, origin, opts) => beginSnapshot(app, paths, origin, policy, opts),
   };
 }

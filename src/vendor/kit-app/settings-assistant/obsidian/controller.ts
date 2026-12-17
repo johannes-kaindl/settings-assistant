@@ -1,9 +1,8 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
-import { getLang, t } from "../../../kit/i18n";
-import { tn } from "../core/plural";
+import { getLang, t, tn } from "../../../kit/i18n";
 import { thinkingLevelTexts, thinkingOffTexts } from "../../../kit-obsidian/thinking-control";
 import { openChatLeaf } from "../../../kit-obsidian/chat-leaf";
 import { createChatArchive, type ChatArchive } from "../../../kit/chat-archive-store";
@@ -25,9 +24,8 @@ import { listSnapshots, pickUndoTarget } from "./snapshots";
 import { SettingsChatHost, VIEW_TYPE_SA_CHAT, newChatState, refreshChatViews } from "./chat-host";
 import { registerSettingsAssistantCli } from "./cli";
 import type { CliRegistration } from "../../../kit-obsidian/cli-actions";
-import { readConfig } from "./config-io";
+import { otherPlugins, readConfig } from "./config-io";
 import { openExportState } from "./export-state";
-import { installedPlugins } from "./plugin-host";
 import { targetPath } from "../core/write-policy";
 import { latestSuggestion, profileAt } from "../core/chat-context";
 import { profileNoteName, redactedProfileNote } from "../core/profile-note";
@@ -133,7 +131,7 @@ export class SettingsAssistantController {
       state: this.chatState,
       archive: this.archive,
       service: this.applyService,
-      installed: () => installedPlugins(this.app),
+      installed: () => otherPlugins(this.app),
       readSettings: (id) => readConfig(this.app, targetPath({ kind: "plugin", id }, this.app.vault.configDir)),
       describeEndpoint: () => this.describeEndpoint(),
       resolveEndpoint: async () => (await this.resolveEndpoint()) !== null,
@@ -190,7 +188,7 @@ export class SettingsAssistantController {
     this.plugin.addCommand({
       id: "export-plugin-state",
       name: t("cmd.exportState"),
-      callback: () => { openExportState({ app: this.app, save: (name, text) => this.saveProfileNote(name, text), now: () => new Date() }); },
+      callback: () => { void openExportState({ app: this.app, save: (name, text) => this.saveProfileNote(name, text), now: () => new Date() }); },
     });
     // Die beiden Knöpfe mit Wirkung nach außen (Profilblock, Chat-Vorschlag) haben auch einen Befehl (UI-STANDARD, Befehle 3).
     this.plugin.addCommand({

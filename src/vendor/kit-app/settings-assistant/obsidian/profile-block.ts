@@ -1,7 +1,6 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/profile-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/profile-block.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice } from "obsidian";
-import { t } from "../../../kit/i18n";
-import { tn } from "../core/plural";
+import { t, tn } from "../../../kit/i18n";
 import { parseProfile, type ParseResult, type ProfileError } from "../core/profile";
 import type { SettingsProfile } from "../core/types";
 import type { ApplyService } from "./apply-service";

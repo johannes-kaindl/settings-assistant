@@ -1,7 +1,8 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/core/patch.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { isPlainObject, type Json } from "./types";
 import { detectJsonIndent } from "../../../kit/json-indent";
 import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
+import { detectEol } from "../../../kit/text-window";
 
 export class PatchError extends Error {}
 
@@ -29,7 +30,7 @@ export function applyRows(originalText: string | null, rows: ReadonlyArray<{ pat
   }
   const indent = originalText === null ? "  " : detectJsonIndent(originalText);
   // Zeilenenden der Datei bewahren. `JSON.stringify` setzt nur zwischen den Zeilen "\n"; Umbrüche in Werten stehen maskiert darin.
-  const eol = originalText !== null && originalText.includes("\r\n") ? "\r\n" : "\n";
+  const eol = originalText === null ? "\n" : detectEol(originalText);
   const trailing = originalText !== null && originalText.endsWith("\n") ? "\n" : "";
   return (JSON.stringify(root, null, indent) + trailing).replace(/\n/g, eol);
 }

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/settings-tab.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Muster (nicht Aufbau): lingotuner/src/obsidian/settings-tab.ts — Endpunkt-Quelle, Modell, Abschnitt „Anfrage“.
 // Die Seite kommt aus der Kit-Übersicht (`settings-overview`), Hilfe-Zeile zuerst (UI-STANDARD § 8). Zuordnung der Zeilen:
 //  - Fachbereich „Schnappschüsse“ (die eigene Sache des Plugins: Sicherung vor jeder Änderung): Aufbewahrung (Titel und vier Zahlen) und die Liste zum Zurückholen.
@@ -8,8 +8,7 @@
 //  - Verbindung: Chat-Modell (Quelle, Liste, Anfrage der Kit-Verbindung).
 // 15 Zeilen liegen unter der Schwelle von 20: eine Seite mit Abschnitten, keine Unterseiten; die frühere Unterseite „Gemeinsame Werte“ ist damit aufgelöst.
 import { Notice, PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from "obsidian";
-import { getLang, t } from "../../../kit/i18n";
-import { tn } from "../core/plural";
+import { getLang, t, tn } from "../../../kit/i18n";
 import { isValidRetentionValue, type SettingsAssistantSettings } from "../core/settings";
 import { listSnapshots } from "./snapshots";
 import { FolderSuggest } from "../../../kit-obsidian/folder-suggest";

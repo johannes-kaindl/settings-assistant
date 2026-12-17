@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.153.0"
+      "ref": "0.159.2"
     },
     "code-kit": {
-      "ref": "0.124.0"
+      "ref": "0.129.2"
     }
   },
   "targets": [
@@ -86,7 +86,15 @@
         "run-slot",
         "decode-entities",
         "iso-date",
-        "llm-answer"
+        "llm-answer",
+        "cli-safe",
+        "frontmatter-field",
+        "json-value",
+        "list-summary",
+        "loopback",
+        "validate-input",
+        "visible-line",
+        "folder-scope"
       ]
     },
     {
@@ -109,7 +117,9 @@
         "link-retarget",
         "output-target",
         "link-sources",
-        "unknown-overrides"
+        "unknown-overrides",
+        "chat-round",
+        "tool-runner"
       ],
       "rewrite": [
         [
@@ -193,7 +203,10 @@
         "shared-settings",
         "non-utf8-linkers",
         "chat-error-text",
-        "number-setting"
+        "number-setting",
+        "plugin-host",
+        "pick-note",
+        "replace-file-safely"
       ],
       "rewrite": [
         [
@@ -246,7 +259,6 @@
         "cli-view",
         "llm-settings",
         "patch",
-        "plural",
         "profile",
         "profile-export",
         "profile-fence",
@@ -288,7 +300,6 @@
         "config-io",
         "controller",
         "export-state",
-        "plugin-host",
         "profile-block",
         "restore-modal",
         "settings-tab",

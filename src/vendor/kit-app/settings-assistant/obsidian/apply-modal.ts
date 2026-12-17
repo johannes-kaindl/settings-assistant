@@ -1,7 +1,6 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/apply-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/apply-modal.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { ButtonComponent, Modal, type App } from "obsidian";
-import { t } from "../../../kit/i18n";
-import { tn } from "../core/plural";
+import { t, tn } from "../../../kit/i18n";
 import type { CheckRow } from "../core/reconcile";
 import { sameTarget, targetKey } from "../core/types";
 import { renderCheckRows } from "./check-rows-view";

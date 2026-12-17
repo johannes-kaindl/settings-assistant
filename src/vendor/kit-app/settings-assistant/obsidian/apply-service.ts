@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/apply-service.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { Notice, type App } from "obsidian";
 import { t } from "../../../kit/i18n";
 import type { GfsPolicy } from "../../../kit/rotation";
@@ -8,7 +8,7 @@ import { redactFields, SECRET_REDACT_RULES } from "../../../kit/redact";
 import { sameTarget, targetKey, type SettingsProfile, type Target } from "../core/types";
 import { openApplyModal } from "./apply-modal";
 import { readTargetStates } from "./config-io";
-import { isPluginEnabled } from "./plugin-host";
+import { isPluginEnabled } from "../../../kit-obsidian/plugin-host";
 import { openRestoreModal } from "./restore-modal";
 import { loadRestoreItems, makePorts, runRestore } from "./snapshots";
 import { errorMessage } from "../../../kit/error-message";

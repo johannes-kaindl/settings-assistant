@@ -1,5 +1,6 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { buildContext, suggestPlugins, type PluginInfo } from "./chat-context";
+import { chatRoundMessages, chatRoundQuestion } from "../../../kit/chat-round";
 import { isStringList } from "../../../kit/string-list";
 
 /** Was für eine Frage tatsächlich gesendet wurde (Anzeige „Sent context“). `redacted` und `unreadable` nennen nur Pfade/Ids, nie Werte.
@@ -37,9 +38,7 @@ export interface PreparedAsk {
  *  also nur abgeschlossene Runden plus die laufende Frage am Ende. */
 export async function prepareAsk(input: { history: readonly HistoryMessage[]; selected: readonly string[]; deps: AskDeps }): Promise<PreparedAsk> {
   const { history, deps } = input;
-  const last = history[history.length - 1];
-  if (last === undefined || last.role !== "user") throw new Error("prepareAsk: the history does not end with a question");
-  const question = last.content;
+  const question = chatRoundQuestion(history);
   const installed = deps.installed();
   const ids = input.selected.length > 0 ? [...input.selected] : suggestPlugins(question, installed);
   const selected: Array<{ id: string; text: string | null }> = [];
@@ -49,12 +48,12 @@ export async function prepareAsk(input: { history: readonly HistoryMessage[]; se
     selected.push({ id, text });
   }
   const built = buildContext({ installed, selected });
-  const userContent = `${built.context}\n\n${question}`;
-  const earlier: WireMessage[] = [];
-  for (const m of history.slice(0, -1)) if (m.role === "user" || m.role === "assistant") earlier.push({ role: m.role, content: m.content });
+  // Kontext vor der Frage (nicht im System-Prompt); der Aufbau der Runde kommt aus dem Kit.
+  const messages: WireMessage[] = chatRoundMessages(history, { system: built.system, context: built.context, contextAt: "question" });
+  const userContent = messages[messages.length - 1]?.content ?? question;
   const ep = await deps.describeEndpoint();
   return {
-    messages: [{ role: "system", content: built.system }, ...earlier, { role: "user", content: userContent }],
+    messages,
     sent: { plugins: ids, redacted: built.redacted, unreadable: built.unreadable, endpoint: ep.endpoint, model: ep.model, prompt: `${built.system}\n\n${userContent}` },
     selected: ids,
   };

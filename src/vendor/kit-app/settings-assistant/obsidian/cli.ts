@@ -1,18 +1,15 @@
-// vendored from obsidian-kit@0.153.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
  *  Was von Einstellungen in eine Antwort darf, entscheidet `core/cli-view`. Die Texte sind Englisch und laufen nicht über die Sprachtexte des Plugins. */
-import { normalizePath, TFile, type Plugin } from "obsidian";
+import { TFile, type Plugin } from "obsidian";
 import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
-import { createNote } from "../../../kit-obsidian/create-note";
-import { pathReserved } from "../../../kit-obsidian/path-reservation";
-import { readPluginApi } from "../../../kit-obsidian/plugin-api";
-import { FILENAME_SANITIZER_PLUGIN_ID, isFilenameSanitizerApi } from "../../../kit/filename-sanitizer-source";
-import { applyPolicy, DEFAULT_FILENAME_POLICY, firstFreeNameAsync } from "../../../kit/filename-policy";
-import { CliActionError, cliNumberParam, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
+import { createNote, previewNotePath } from "../../../kit-obsidian/create-note";
+import { CliActionError, cliNumberParam, cliSealed, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
 import { profileBlocksOfNote } from "../core/chat-context";
-import { cliSafeRow, cliSafeText, cliSafeValue, type CliRowIn } from "../core/cli-view";
+import { cliSafeText, cliSafeValue } from "../../../kit/cli-safe";
+import { cliSafeRow, type CliRowIn } from "../core/cli-view";
 import { isValidPluginId, type ProfileError } from "../core/profile";
 import { profileFromState, type ExportRefusal } from "../core/profile-export";
 import { profileNoteName, redactedProfileNote } from "../core/profile-note";
@@ -22,7 +19,7 @@ import { isSelfPluginId, targetPath } from "../core/write-policy";
 import { toApiRow } from "./api";
 import { readConfig } from "./config-io";
 import type { SettingsAssistantController } from "./controller";
-import { isInstalled } from "./plugin-host";
+import { isPluginInstalled } from "../../../kit-obsidian/plugin-host";
 import { listSnapshots, snapshotRoot } from "./snapshots";
 
 const DEFAULT_LIMIT = 20;
@@ -32,12 +29,8 @@ const CONFIGS = OBSIDIAN_FILES.join(", ");
 const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** Was nicht schon eine Antwort des Vertrags ist, verlässt das Plugin ohne seinen Meldungstext: er kann Dateiinhalt tragen. */
-async function sealed(work: () => Promise<CliOutcome>): Promise<CliOutcome> {
-  try { return await work(); } catch (e) {
-    if (e instanceof CliActionError) throw e;
-    throw new CliActionError("failed", "Settings Assistant could not read what this action needs", "Open the plugin in the app to see the details.");
-  }
-}
+const sealed = (work: () => Promise<CliOutcome>): Promise<CliOutcome> =>
+  cliSealed(work, "Settings Assistant could not read what this action needs", "Open the plugin in the app to see the details.");
 
 /** Ein leerer Wert kommt durch die Parameterprüfung des Vertrags und würde sonst still übergangen. */
 function valueOf(call: CliCall, name: string): string | undefined {
@@ -81,7 +74,7 @@ async function read(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   if (r.settings === null) {
     return { summary: `${label} has no settings file (${path}).`, effect: "none", data: { target: label, file: path, exists: false, settings: null, withheld: [] } };
   }
-  const view = cliSafeValue(r.settings, label !== "hotkeys");
+  const view = cliSafeValue(r.settings, { broad: label !== "hotkeys" });
   // Was die API schon ausgeblendet hat und was die strengere Fassung hier zusätzlich wegnimmt, zusammen und ohne Doppel.
   const withheld = [...new Set([...r.redacted.map(cliSafeText), ...view.withheld])];
   const lines = leaves(view.value).map((l) => `${l.path.join(".") || "(whole file)"} = ${JSON.stringify(l.value)}`);
@@ -210,7 +203,7 @@ async function exportState(call: CliCall, write: boolean): Promise<CliOutcome> {
   const folder = call.target.folder.isRoot() ? "" : call.target.folder.path;
   if (!isValidPluginId(id)) throw refuse("bad-id");
   if (isSelfPluginId(id)) throw refuse("self");
-  if (!isInstalled(call.app, id)) throw new CliActionError("not-found", "no installed plugin with this id");
+  if (!isPluginInstalled(call.app, id)) throw new CliActionError("not-found", "no installed plugin with this id");
   const result = profileFromState(id, await readConfig(call.app, targetPath({ kind: "plugin", id }, call.app.vault.configDir)));
   if (!result.ok) throw refuse(result.reason);
   const note = redactedProfileNote(result.profile);
@@ -223,22 +216,11 @@ async function exportState(call: CliCall, write: boolean): Promise<CliOutcome> {
     if (!made.ok) throw new CliActionError("failed", "the note could not be created");
     path = made.path;
   } else {
-    // Der Probelauf fragt `filename-sanitizer` nur (`checkName`): sein `sanitizeName` schreibt eine Änderung in sein Protokoll, also in den Vault.
-    // Derselbe Weg wie yijing-oracle `peekReadingPath`; ändert das Plugin den Namen, folgt der genannte Pfad den Kit-Regeln.
-    const sanitizer = readPluginApi(call.app, FILENAME_SANITIZER_PLUGIN_ID, isFilenameSanitizerApi);
-    const wanted = `${name}.md`;
-    let file = wanted;
-    if (sanitizer === null) file = applyPolicy(wanted, DEFAULT_FILENAME_POLICY, "file").name;
-    else {
-      let check: unknown;
-      try { check = sanitizer.checkName(wanted); } catch { check = null; }
-      if (!(typeof check === "object" && check !== null && (check as { valid?: unknown }).valid === true)) {
-        file = applyPolicy(wanted, DEFAULT_FILENAME_POLICY, "file").name;
-        nameMayDiffer = true;
-      }
-    }
-    const want = normalizePath(folder === "" ? file : `${folder}/${file}`);
-    path = await firstFreeNameAsync(want, "file", async (p) => pathReserved(call.app, p) !== null || call.app.vault.getAbstractFileByPath(p) !== null || (await call.app.vault.adapter.exists(p)));
+    // Der Probelauf schreibt nichts, auch nicht ins Protokoll von `filename-sanitizer`: der Kit-Vorschau fragt das Plugin nur.
+    const preview = await previewNotePath(call.app, { folder, name });
+    if (!preview.ok) throw new CliActionError("failed", "the note could not be created");
+    path = preview.path;
+    nameMayDiffer = preview.nameMayDiffer;
   }
   const blanked = withheld.length === 0 ? "" : `; ${count(withheld.length, "secret entry", "secret entries")} blanked`;
   const differ = nameMayDiffer ? " (Filename Sanitizer may still change the name)" : "";
