@@ -45,16 +45,16 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { cwd } from "node:process";
 
-import { fakeManagerAendereMit as fakeManagerAendere } from "../../tools/obsidian-cdp/fake-manager.js";
-import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, closeExtraLeaves, entferneFakeManager, installFakeManager, istAbgebrochen, notices, openExisting, pollUntil, reopenNote, requireVisible, schliesseDialog, schliesseEinstellungen } from "../../tools/obsidian-cdp/cdp.js";
-import { messeFolge, zeichneFolge } from "../../tools/obsidian-cdp/folge.js";
-import { fokusAufraeumSkript, fokusMutationSkript, gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusFenster, optOutPflicht, zeichneDenkblock, zeichnePflicht } from "../../tools/obsidian-cdp/pflichtpunkte.js";
+import { fakeManagerAendereMit as fakeManagerAendere } from "../../../tools/obsidian-cdp/fake-manager.js";
+import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, closeExtraLeaves, entferneFakeManager, installFakeManager, istAbgebrochen, notices, openExisting, pollUntil, reopenNote, requireVisible, schliesseDialog, schliesseEinstellungen } from "../../../tools/obsidian-cdp/cdp.js";
+import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
+import { fokusAufraeumSkript, fokusMutationSkript, gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusFenster, optOutPflicht, zeichneDenkblock, zeichnePflicht } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
 import { neutralizeModelMarkdown } from "../src/vendor/kit/safe-markdown";
-import { Vorbedingung, createBilanz, parseArgs, runDriver } from "../../tools/obsidian-cdp/bilanz.js";
-import { zweitinstanzStartargumente } from "../../tools/obsidian-cdp/instanz.js";
-import { startLlmStub, type StubAnfrage } from "../../tools/obsidian-cdp/llm-stub.js";
-import { buildVault, requireEigenerBuild, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
-import { lebendeImProfil, raeumeZweitinstanzHome, starteZweitinstanzMitHome, type ZweitinstanzMitHome } from "../../tools/obsidian-cdp/zweitinstanz.js";
+import { Vorbedingung, createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
+import { zweitinstanzStartargumente } from "../../../tools/obsidian-cdp/instanz.js";
+import { startLlmStub, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
+import { buildVault, requireEigenerBuild, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
+import { lebendeImProfil, raeumeZweitinstanzHome, starteZweitinstanzMitHome, type ZweitinstanzMitHome } from "../../../tools/obsidian-cdp/zweitinstanz.js";
 
 const REPO_NAME = "settings-assistant";
 const PLUGIN_ID = "settings-assistant";
