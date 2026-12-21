@@ -2,11 +2,11 @@
 
 Orientierung für KI-Agenten (Claude Code, Codex, …) und Mitwirkende an diesem Repository.
 
-Workspace-weite Standards (comply-or-explain): [`../../workspace/_docs/CONVENTIONS.md`](../../workspace/_docs/CONVENTIONS.md). Dach-Regeln (Kit-first, Zuständigkeit, UI-STANDARD): [`../AGENTS.md`](../AGENTS.md).
+Workspace-weite Standards (comply-or-explain): [`../../../workspace/_docs/CONVENTIONS.md`](../../../workspace/_docs/CONVENTIONS.md). Dach-Regeln (Kit-first, Zuständigkeit, UI-STANDARD): [`../../AGENTS.md`](../../AGENTS.md).
 
 **Profil:** `ts-node` · `obsidian-plugin`.
 
-**Stand:** veröffentlicht (Version: `manifest.json`); den Release fährt nicht die Repo-Session (CORE-AGENT-14). Spec und Plan liegen im Cockpit (Vault `25_Coding/settings-assistant/_SDD/`): `2026-10-03-settings-assistant-design.md` und `2026-10-03-settings-assistant-plan.md`. Nutzer-Doku: `README.md` (EN, kanonisch), `README.de.md`, `docs/` nach Diátaxis mit Einstieg `docs/README.md` (die Hilfe-Zeile im Einstellungs-Tab verlinkt genau dorthin); die Anbieter-API steht in `docs/API.md`.
+**Stand:** veröffentlicht (Version: `manifest.json`); den Release fährt nicht die Repo-Session (CORE-AGENT-14). Spec und Plan liegen im Cockpit (Vault `25_Coding/obsidian-plugins/settings-assistant/_SDD/`): `2026-10-03-settings-assistant-design.md` und `2026-10-03-settings-assistant-plan.md`. Nutzer-Doku: `README.md` (EN, kanonisch), `README.de.md`, `docs/` nach Diátaxis mit Einstieg `docs/README.md` (die Hilfe-Zeile im Einstellungs-Tab verlinkt genau dorthin); die Anbieter-API steht in `docs/API.md`.
 
 ## Project character
 
@@ -51,10 +51,10 @@ npm install
 npm run gate          # lint, typecheck, typecheck:test, typecheck:scripts, test, check:pure, build
 npm test              # vitest
 bash tools/sync-kit.sh [--check]
-npm run release       # delegiert an ../tools/release/release.mjs
+npm run release       # delegiert an ../../tools/release/release.mjs
 ```
 
-**GUI-Smoke (P1–P51)** gegen eine Obsidian-Zweitinstanz mit eigenem Profil und Port 9361, der Treiber startet und beendet sie selbst und baut den Vault VOR jedem Lauf aus `fixtures/vault/` (Testplugin `sa-probe` aus `fixtures/plugins/sa-probe/` korrigiert beim Laden einen Wert und speichert beim Abschalten). Orts- und Lock-Regeln stehen im Dach-`../AGENTS.md`, Abschnitt „Staging-Vaults: ein Ort, eine Variable“:
+**GUI-Smoke (P1–P51)** gegen eine Obsidian-Zweitinstanz mit eigenem Profil und Port 9361, der Treiber startet und beendet sie selbst und baut den Vault VOR jedem Lauf aus `fixtures/vault/` (Testplugin `sa-probe` aus `fixtures/plugins/sa-probe/` korrigiert beim Laden einen Wert und speichert beim Abschalten). Orts- und Lock-Regeln stehen im Dach-`../../AGENTS.md`, Abschnitt „Staging-Vaults: ein Ort, eine Variable“:
 
 ```bash
 npm run build
@@ -68,18 +68,18 @@ python3 ~/.claude/hooks/obsidian-cdp-lock.py release
 
 ## Conventions
 
-Conventional Commits, nur berührte Dateien per Pathspec (nie `git add -A`), Gate per `&&` vor dem Commit. Markdown: ein Absatz, eine Zeile. Release-Infra ist die zentrale (`../tools/release/`); lokale Release-Skripte sind ein Rückstand.
+Conventional Commits, nur berührte Dateien per Pathspec (nie `git add -A`), Gate per `&&` vor dem Commit. Markdown: ein Absatz, eine Zeile. Release-Infra ist die zentrale (`../../tools/release/`); lokale Release-Skripte sind ein Rückstand.
 
 ## Gotchas
 
-- `tools/sync-kit.sh` ist byte-gleich zur Vorlage `../tools/kit-sync/sync-kit.sh`; nicht anpassen. Kit-Stände sind fest gepinnt (Ref je Quelle in `tools/kit-sync.json`, alle Module einer Quelle auf derselben Ref). Seit Task 18 sind nur benutzte Module gelistet; `folder-suggest` und `collapsible` bleiben, weil `settings_walker` und `request-section` sie brauchen. Wer ein Modul entfernt, prüft vorher die Importe innerhalb der vendorten Dateien (transitiv), danach `bash tools/sync-kit.sh && bash tools/sync-kit.sh --check` und `git rm` der Dateien. Entfernt in Task 18: `confirm`, `lab-client`, `think-toggle`; `stable-writer` und `stream-blocks` sind seit Welle 26 wieder vendort, weil `chat-window` (das Kit-Chatfenster) sie braucht.
+- `tools/sync-kit.sh` ist byte-gleich zur Vorlage `../../tools/kit-sync/sync-kit.sh`; nicht anpassen. Kit-Stände sind fest gepinnt (Ref je Quelle in `tools/kit-sync.json`, alle Module einer Quelle auf derselben Ref). Seit Task 18 sind nur benutzte Module gelistet; `folder-suggest` und `collapsible` bleiben, weil `settings_walker` und `request-section` sie brauchen. Wer ein Modul entfernt, prüft vorher die Importe innerhalb der vendorten Dateien (transitiv), danach `bash tools/sync-kit.sh && bash tools/sync-kit.sh --check` und `git rm` der Dateien. Entfernt in Task 18: `confirm`, `lab-client`, `think-toggle`; `stable-writer` und `stream-blocks` sind seit Welle 26 wieder vendort, weil `chat-window` (das Kit-Chatfenster) sie braucht.
 - `minAppVersion` folgt der aktuellen öffentlichen Obsidian-Version (1.15.1); die API-Schlüssel der lokalen Endpunkt-Liste liegen im Schlüsselbund (`app.secretStorage`). Klartext-Schlüssel werden beim ersten Start migriert und aus der `data.json` entfernt. Wo der Schlüsselbund fehlt, bliebe der Klartext bis zur Migration stehen (CHANGELOG „Known issues“).
 - `ProfileError.detail` (rohe `JSON.parse`-Meldung) wird NIE angezeigt, gespeichert, geloggt, in den Chat-Kontext oder über die API gegeben: V8 hängt dem Fehler den Quelltext an, und der kann ein Geheimnis enthalten. Konsumenten zeigen nur `code`; die API gibt nur das Wort zurück.
 - `neutralizeModelMarkdown` läuft (im Schreiber des Kit-Chatfensters) über jede Chat-Antwort, bevor sie gerendert wird: `MarkdownRenderer` lädt Bilder, Embeds und HTML von selbst und führt die Codeblock- und Inline-Prozessoren ALLER Plugins aus (Dataview-JS `dataviewjs`/`$=` wäre Codeausführung), und Modellausgabe ist nicht vertrauenswürdig. Strategie „entfernen statt erkennen“: jedes Backtick wird `ˋ` (U+02CB), jede Folge von ≥ 3 Tilden `˜` (U+02DC) — so entsteht weder Zaun noch Inline-Code, egal welche Zeilenenden, Einzüge oder Span-Längen der Renderer anders liest als eine Regex. Code-Formatierung in Antworten geht dafür verloren (akzeptiert). `stripProfileBlocks` läuft als `answerTransform` je stabilem Abschnitt vorher. Links bleiben (ein Klick ist eine Nutzerhandlung), aber ihre Ziele kappt der `domGuard` des Kit-Chatfensters (code-kit `link-guard`, seit Kit 0.70.0): `javascript:`, `data:`, `vbscript:`, `file:` und `app:` immer, `obsidian://` solange die Option `allowObsidianLinks` aus ist (hier nie gesetzt, Default aus). Eine eigene Kappung neben dem Kit gibt es nicht und kommt nicht zurück; der Smoke-Punkt P37 misst sie am echten Fenster.
 - `onResolved` der Verbindung bleibt unverdrahtet: `refreshChatViews` → `reload()` → `llm.resolve()` rief es im Kreis (Welle 27); der Wächter ist `tests/apps/settings-assistant/on-resolved-kreis.test.ts` im Kit.
 - Das Neu-Symbol (`.okit-chat-new`) ist bei leerem Gespräch und im Lauf gesperrt: ein Treiber sendet erst und prüft danach, dass der Klick wirkte (`neuBeginnen` in `scripts/gui-smoke.ts`), statt `if (nb) nb.click()` zu rufen. Der Smoke ist unter Last nicht immer grün (zwei von drei Vollläufen am 2026-11-01 in der Spitzenlast, Ursache ungeklärt): ein einzelner roter Lauf ist erst nach Wiederholung ein Befund.
 - Eigener-Plugin-Schutz: `settings-assistant` wird nie über ein Profil geschrieben (Prüfzeile `read-only`), nie aus- oder eingeschaltet (`plugin-host.ts` wirft `self`), nicht über `readSettings` ausgegeben (`own-settings`) und fehlt in der Plugin-Liste des Chats. Grund: ein Neuladen mitten im Anwenden würde die eigene Oberfläche löschen.
-- Der Vertrauens-/Restricted-Mode-/`.asar`-Vorlauf einer frischen Zweitinstanz steht im Dach-`../AGENTS.md`; der Treiber erledigt ihn selbst. Der erste Lauf nach Profilanlage ist ein Aufwärmlauf und zählt nicht.
+- Der Vertrauens-/Restricted-Mode-/`.asar`-Vorlauf einer frischen Zweitinstanz steht im Dach-`../../AGENTS.md`; der Treiber erledigt ihn selbst. Der erste Lauf nach Profilanlage ist ein Aufwärmlauf und zählt nicht.
 - Schnappschüsse kopieren die Datei unverändert, Geheimnisse eingeschlossen; sie bleiben im Konfigurationsordner des Vaults und werden nie angezeigt oder gesendet. Die Doku sagt das offen (`docs/explanation-secrets.md`); das ist keine Lücke, die ein Schwärzen im Schnappschuss schließen dürfte, weil das Zurückholen sonst die Geheimnisse löschen würde.
 - Zahlenschlüssel wie `"10"` sortiert JavaScript in Objekten nach vorn (siehe `patch.ts`, im CHANGELOG unter „Known issues“).
 - Doku ist eine Zusage (CORE-META-18): Bei jeder Änderung an Befehlen, Einstellungs-Bezeichnungen, Prüfzeilen-Texten oder Fehlertexten die Stellen in `README.md`, `README.de.md` und `docs/` mit dem Wortlaut aus `strings.ts` der App gegenhalten; die Nutzer-Doku zitiert diese Texte wörtlich.
@@ -90,7 +90,7 @@ Conventional Commits, nur berührte Dateien per Pathspec (nie `git add -A`), Gat
 
 ## Memory
 
-Cockpit: `25_Coding/settings-assistant/` im Arbeits-Vault. Task-Reports der Plan-Ausführung unter `.superpowers/sdd/` (gitignored).
+Cockpit: `25_Coding/obsidian-plugins/settings-assistant/` im Arbeits-Vault. Task-Reports der Plan-Ausführung unter `.superpowers/sdd/` (gitignored).
 
 ## Abweichungen von der Leitkonvention
 
@@ -98,4 +98,4 @@ Keine.
 
 ## UI-Abweichungen
 
-Keine. `python3 ../tools/ui_adoption_check.py` meldet für dieses Repo keinen Rückstand (Stand 2026-10-03). Zwei Bauarten sind nur der Vollständigkeit halber festgehalten, keine Abweichungen: Der Einstellungs-Tab ist deklarativ (`getSettingDefinitions()`) und führt die Hilfe-Zeile deshalb als `helpSettingDefinition(...)` statt `buildHelpSetting(...)`, das ist die in UI-STANDARD §8 für deklarative Tabs vorgesehene Form. Die Schnappschuss-Liste ist eine Kit-`version-list`, deren Zeilenklick den Zurückholen-Dialog öffnet, statt einen eigenen Zurückholen-Knopf je Zeile zu tragen; das Kit-Modul setzt dabei `aria-pressed="false"` auf einen Aktionsknopf (CHANGELOG „Known issues“, Kit-Task angelegt).
+Keine. `python3 ../../tools/ui_adoption_check.py` meldet für dieses Repo keinen Rückstand (Stand 2026-10-03). Zwei Bauarten sind nur der Vollständigkeit halber festgehalten, keine Abweichungen: Der Einstellungs-Tab ist deklarativ (`getSettingDefinitions()`) und führt die Hilfe-Zeile deshalb als `helpSettingDefinition(...)` statt `buildHelpSetting(...)`, das ist die in UI-STANDARD §8 für deklarative Tabs vorgesehene Form. Die Schnappschuss-Liste ist eine Kit-`version-list`, deren Zeilenklick den Zurückholen-Dialog öffnet, statt einen eigenen Zurückholen-Knopf je Zeile zu tragen; das Kit-Modul setzt dabei `aria-pressed="false"` auf einen Aktionsknopf (CHANGELOG „Known issues“, Kit-Task angelegt).
