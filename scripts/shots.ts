@@ -3,7 +3,7 @@
  * Aufnahme-Treiber fuer die README-Bilder — faehrt den Vertrag aus `docs/images/README.md` gegen eine
  * **Zweitinstanz** (eigenes Profil, eigener Port), nie gegen die regulaere Instanz.
  *
- * Bruecke, Aufnahme-Primitive und Fixture→Vault liegen zentral im Dach (`../../tools/obsidian-cdp/`); hier steht nur
+ * Bruecke, Aufnahme-Primitive und Fixture→Vault liegen zentral im Dach (`../tools/obsidian-cdp/`); hier steht nur
  * das Rezept: welches Bild was zeigt. Der Treiber startet und beendet seine Instanz selbst (nur den eigenen
  * Prozess ueber die PID), baut den Vault VOR jedem Lauf aus `docs/images/fixture/` und stellt den Zustand
  * (Demo-Plugin-Daten, Schnappschuesse, Chat-Endpunkt) selbst her.
@@ -25,12 +25,12 @@ import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { argv, cwd, exit } from "node:process";
 
-import { Cdp, attachTo, bereiteInstanzVor, clearNotices, closeExtraLeaves, openExisting, reopenNote, requireUntil, schliesseDialog, schliesseEinstellungen, setAppConfig, pollUntil } from "../../../tools/obsidian-cdp/cdp.js";
-import { zweitinstanzStartargumente } from "../../../tools/obsidian-cdp/instanz.js";
-import { startLlmStub } from "../../../tools/obsidian-cdp/llm-stub.js";
-import { boxOf, capture, setWindowSize, writeShot, type Rect } from "../../../tools/obsidian-cdp/shot.js";
-import { buildVault, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
-import { beendeZweitinstanzMitHome, starteZweitinstanzMitHome, type ZweitinstanzMitHome } from "../../../tools/obsidian-cdp/zweitinstanz.js";
+import { Cdp, attachTo, bereiteInstanzVor, clearNotices, closeExtraLeaves, openExisting, reopenNote, requireUntil, schliesseDialog, schliesseEinstellungen, setAppConfig, pollUntil } from "../../tools/obsidian-cdp/cdp.js";
+import { zweitinstanzStartargumente } from "../../tools/obsidian-cdp/instanz.js";
+import { startLlmStub } from "../../tools/obsidian-cdp/llm-stub.js";
+import { boxOf, capture, setWindowSize, writeShot, type Rect } from "../../tools/obsidian-cdp/shot.js";
+import { buildVault, stagingVaultDir } from "../../tools/obsidian-cdp/vault.js";
+import { beendeZweitinstanzMitHome, starteZweitinstanzMitHome, type ZweitinstanzMitHome } from "../../tools/obsidian-cdp/zweitinstanz.js";
 
 const REPO_NAME = "settings-assistant";
 const PLUGIN_ID = "settings-assistant";
