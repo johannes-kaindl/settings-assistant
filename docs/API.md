@@ -48,7 +48,7 @@ executeTool(name: string, args: Record<string, unknown>, opts?: { lang?: "de" | 
 | `read_settings` | `false` | `caller` | `{ plugin?: string; file?: string }` (exactly one of the two) |
 | `propose_settings` | `true` | `provider` | `{ profile: object }` |
 
-`execute(name, args)` validates the arguments. `propose_settings` calls `applyProfile` with the origin name `propose_settings` and thereby opens the plugin's own dialog.
+`execute(name, args)` validates the arguments against the same schema as `executeTool` (`profile` must be an object; JSON text is `bad-args` there, while `planProfile` and `applyProfile` also accept text). `propose_settings` calls `applyProfile` with the origin name `propose_settings` and thereby opens the plugin's own dialog.
 
 ## Tool contract of the library (`version: 1`, `executeTool`)
 
