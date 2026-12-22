@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/index.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Settings Assistant als App im Kit: ändert Einstellungen von Obsidian und seinen Plugins über geprüfte Profile (Codeblock `settings-profile`) oder einen Chat mit einem lokalen LLM, mit Diff vor jedem Schreiben und Schnappschüssen.
  *  Das Plugin im Repo trägt nur Manifest, `main.ts` (Klasse `extends Plugin`, ruft `mountSettingsAssistant`) und `styles.css` (`SETTINGS_ASSISTANT_CSS` und die Kit-Bausteine).
  *  Kein Export über das Haupt-Barrel; vendort wird `src/apps/settings-assistant/` über `tools/kit-sync` nach `src/vendor/kit-app/settings-assistant/`. */
@@ -12,6 +12,7 @@ import type { SettingsAssistantApi } from "./obsidian/api";
 import type { ApplyService } from "./obsidian/apply-service";
 import { SettingsAssistantController } from "./obsidian/controller";
 import { SETTINGS_ASSISTANT_STRINGS } from "./strings";
+import { watchExternalSettings } from "../../kit-obsidian/external-settings";
 
 export { SETTINGS_ASSISTANT_STRINGS, SETTINGS_ASSISTANT_STRINGS_EN, SETTINGS_ASSISTANT_STRINGS_DE } from "./strings";
 export { SettingsAssistantController } from "./obsidian/controller";
@@ -50,6 +51,9 @@ export async function mountSettingsAssistant(plugin: Plugin): Promise<SettingsAs
     describeEndpoint: { value: () => ctl.describeEndpoint(), configurable: true },
   });
   plugin.register(() => { ctl.stop(); });
+  // Vor dem ersten loadData: Sync vom anderen Gerät neu einlesen (Kit `external-settings`).
+  const external = watchExternalSettings(plugin, () => ctl.settings, (data) => ctl.reloadSettings(data));
   await ctl.start();
+  external.ready();
   return ctl;
 }

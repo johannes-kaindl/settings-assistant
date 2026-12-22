@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
@@ -6,7 +6,7 @@
 import { TFile, type Plugin } from "obsidian";
 import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
 import { createNote, previewNotePath } from "../../../kit-obsidian/create-note";
-import { CliActionError, cliNumberParam, cliSealed, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
+import { CliActionError, cliCount, cliNumberParam, cliSealed, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
 import { profileBlocksOfNote } from "../core/chat-context";
 import { cliSafeText, cliSafeValue } from "../../../kit/cli-safe";
 import { cliSafeRow, type CliRowIn } from "../core/cli-view";
@@ -26,7 +26,6 @@ const DEFAULT_LIMIT = 20;
 const LIMIT: CliParamSpec = { name: "limit", value: "<n>", description: `At most this many snapshots (default ${DEFAULT_LIMIT}).` };
 const CONFIGS = OBSIDIAN_FILES.join(", ");
 
-const count = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
 
 /** Was nicht schon eine Antwort des Vertrags ist, verlässt das Plugin ohne seinen Meldungstext: er kann Dateiinhalt tragen. */
 const sealed = (work: () => Promise<CliOutcome>): Promise<CliOutcome> =>
@@ -45,9 +44,9 @@ async function snapshots(call: CliCall): Promise<CliOutcome> {
   const all = await listSnapshots(call.app);
   const items = all.slice(0, limit).map((s) => ({ id: s.dir, time: s.manifest.at, origin: cliSafeText(s.manifest.origin), files: s.manifest.entries.length }));
   return {
-    summary: all.length === 0 ? "Settings Assistant has no snapshot yet." : `Showing ${items.length} of ${count(all.length, "snapshot")}, newest first.`,
+    summary: all.length === 0 ? "Settings Assistant has no snapshot yet." : `Showing ${items.length} of ${cliCount(all.length, "snapshot")}, newest first.`,
     effect: "none",
-    details: items.map((i) => `${i.id}  ${i.time}  ${i.origin}  (${count(i.files, "file")})`),
+    details: items.map((i) => `${i.id}  ${i.time}  ${i.origin}  (${cliCount(i.files, "file")})`),
     data: { total: all.length, truncated: all.length > items.length, items },
   };
 }
@@ -79,7 +78,7 @@ async function read(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   const withheld = [...new Set([...r.redacted.map(cliSafeText), ...view.withheld])];
   const lines = leaves(view.value).map((l) => `${l.path.join(".") || "(whole file)"} = ${JSON.stringify(l.value)}`);
   return {
-    summary: `Settings of ${label} (${path})${withheld.length === 0 ? "" : `; ${count(withheld.length, "entry", "entries")} withheld or blanked as secret`}.`,
+    summary: `Settings of ${label} (${path})${withheld.length === 0 ? "" : `; ${cliCount(withheld.length, "entry", "entries")} withheld or blanked as secret`}.`,
     effect: "none",
     details: [...lines, ...(withheld.length === 0 ? [] : [`withheld: ${withheld.join(", ")}`])],
     data: { target: label, file: path, exists: true, settings: view.value, withheld },
@@ -93,7 +92,7 @@ function pickBlock(text: string, wanted: number | null, note: string): { number:
   const blocks = profileBlocksOfNote(text);
   if (blocks.length === 0) throw new CliActionError("refused", `${note} has no settings-profile block`);
   const block = wanted === null ? (blocks.find((b) => b.result?.ok) ?? blocks[0]) : blocks[wanted - 1];
-  if (block === undefined) throw new CliActionError("not-found", `${note} has ${count(blocks.length, "settings-profile block")}, there is no block ${wanted ?? 1}`);
+  if (block === undefined) throw new CliActionError("not-found", `${note} has ${cliCount(blocks.length, "settings-profile block")}, there is no block ${wanted ?? 1}`);
   if (!block.result?.ok) {
     const code = why(block.result === null ? undefined : block.result.error);
     throw new CliActionError("refused", `block ${block.number} of ${note} is not a valid profile (${code})`, "The reading view of the note names the problem.");
@@ -133,7 +132,7 @@ async function plan(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   const unknown = picked.profile.unknownSections.map(cliSafeText);
   const other = shown.length - counts.change - counts.missing_key - counts.same - counts.secret;
   return {
-    summary: `Block ${picked.number} of ${picked.total} in ${file.path}: ${count(counts.change, "setting")} would change, ${count(counts.missing_key, "key")} would be added, `
+    summary: `Block ${picked.number} of ${picked.total} in ${file.path}: ${cliCount(counts.change, "setting")} would change, ${cliCount(counts.missing_key, "key")} would be added, `
       + `${counts.same} already ${counts.same === 1 ? "matches" : "match"}, ${counts.secret} secret, ${other} cannot be written. Nothing was written; apply it in the app.`,
     effect: "none",
     details: [
@@ -166,7 +165,7 @@ async function previewRestore(ctl: SettingsAssistantController, call: CliCall): 
   const effect = back.length === 0 ? "unchanged" : back.every((f) => f.action === "delete") ? "deleted" : "changed";
   const summary = files.length === 0
     ? `Nothing to restore from snapshot ${id}: its files are as they were before that run.`
-    : `Restoring snapshot ${id} in the app would bring back ${count(back.length, "file")}; ${count(held.length, "file")} changed since or cannot be verified and would stay unless ticked there.`;
+    : `Restoring snapshot ${id} in the app would bring back ${cliCount(back.length, "file")}; ${cliCount(held.length, "file")} changed since or cannot be verified and would stay unless ticked there.`;
   return {
     summary,
     effect,
@@ -174,7 +173,7 @@ async function previewRestore(ctl: SettingsAssistantController, call: CliCall): 
     needsReview: held.map((f) => f.path),
     details: [
       ...files.map((f) => `${f.path}  ${f.state === "restore" ? "unchanged since the apply" : f.state === "changed" ? "changed since" : "unverified"}  (${fate(f)})`),
-      ...(p.done === 0 ? [] : [`${count(p.done, "file")} already as before`]),
+      ...(p.done === 0 ? [] : [`${cliCount(p.done, "file")} already as before`]),
       ...(back.length === 0 ? [] : [`the app saves a safety snapshot below ${snapshotRoot(call.app)} first`]),
       ...(reloads.length === 0 ? [] : [`enabled plugins the app may switch off and on again: ${reloads.join(", ")}`]),
     ],
@@ -222,7 +221,7 @@ async function exportState(call: CliCall, write: boolean): Promise<CliOutcome> {
     path = preview.path;
     nameMayDiffer = preview.nameMayDiffer;
   }
-  const blanked = withheld.length === 0 ? "" : `; ${count(withheld.length, "secret entry", "secret entries")} blanked`;
+  const blanked = withheld.length === 0 ? "" : `; ${cliCount(withheld.length, "secret entry", "secret entries")} blanked`;
   const differ = nameMayDiffer ? " (Filename Sanitizer may still change the name)" : "";
   return {
     summary: `${write ? "Saved" : "Would save"} the settings of ${id} as a profile note: ${path}${differ}${blanked}.`,

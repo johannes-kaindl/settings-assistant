@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.159.2"
+      "ref": "0.160.0"
     },
     "code-kit": {
-      "ref": "0.129.2"
+      "ref": "0.131.0"
     }
   },
   "targets": [
@@ -94,7 +94,8 @@
         "loopback",
         "validate-input",
         "visible-line",
-        "folder-scope"
+        "folder-scope",
+        "race-abort"
       ]
     },
     {
@@ -119,7 +120,8 @@
         "link-sources",
         "unknown-overrides",
         "chat-round",
-        "tool-runner"
+        "tool-runner",
+        "endpoint-origin"
       ],
       "rewrite": [
         [
@@ -206,7 +208,8 @@
         "number-setting",
         "plugin-host",
         "pick-note",
-        "replace-file-safely"
+        "replace-file-safely",
+        "external-settings"
       ],
       "rewrite": [
         [

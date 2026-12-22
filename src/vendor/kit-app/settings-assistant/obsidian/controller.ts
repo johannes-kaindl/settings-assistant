@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -32,6 +32,12 @@ import { profileNoteName, redactedProfileNote } from "../core/profile-note";
 import type { SettingsProfile } from "../core/types";
 import { errorMessage } from "../../../kit/error-message";
 
+/** `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein. */
+function normalizeChatSettings(settings: SettingsAssistantSettings): void {
+  settings.chatKeep = typeof settings.chatKeep === "number" ? clampChatKeep(settings.chatKeep) : 0;
+  if (typeof settings.chatFolder !== "string") settings.chatFolder = "";
+}
+
 /** Zustand und Abläufe eines laufenden Settings Assistant; `mountSettingsAssistant` baut ihn und reicht die Naht ans Plugin-Objekt durch. */
 export class SettingsAssistantController {
   settings: SettingsAssistantSettings = loadSettings(undefined);
@@ -57,6 +63,20 @@ export class SettingsAssistantController {
   private get app(): Plugin["app"] { return this.plugin.app; }
   private get manifest(): Plugin["manifest"] { return this.plugin.manifest; }
 
+  /** data.json kam von außen (Sync): derselbe Prüfweg wie beim Start; abhängige Zustände und der Einstellungs-Tab ziehen nach. */
+  reloadSettings(data: Record<string, unknown>): void {
+    const loaded = loadSettingsChecked(data);
+    if (loaded.dropped.length > 0) console.warn("settings-assistant: stored settings dropped", loaded.dropped);
+    normalizeChatSettings(loaded.settings);
+    // An Ort und Stelle: der Einstellungs-Tab hält dieses Objekt.
+    Object.assign(this.settings, loaded.settings);
+    this.shared?.changed();
+    this.llm.invalidate();
+    for (const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE_SA_CHAT)) if (leaf.view instanceof SettingsChatHost) leaf.view.refreshArchive();
+    void this.refreshChatViews({ models: true });
+    this.settingTab?.update();
+  }
+
   async start(): Promise<void> {
     const raw: unknown = await this.plugin.loadData();
     const loaded = loadSettingsChecked(raw);
@@ -65,9 +85,7 @@ export class SettingsAssistantController {
       new Notice(tn("load.dropped", loaded.dropped.length));
       console.warn("settings-assistant: stored settings dropped", loaded.dropped);
     }
-    // `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein.
-    this.settings.chatKeep = typeof this.settings.chatKeep === "number" ? clampChatKeep(this.settings.chatKeep) : 0;
-    if (typeof this.settings.chatFolder !== "string") this.settings.chatFolder = "";
+    normalizeChatSettings(this.settings);
     // Das frühere globale Modell ist in die Zeilen gewandert; den Altschlüssel einmal von der Platte nehmen.
     if (typeof raw === "object" && raw !== null && "localModel" in raw) await this.saveSettings();
     this.llm = createLlmConnection({

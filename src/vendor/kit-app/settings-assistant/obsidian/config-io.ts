@@ -1,4 +1,5 @@
-// vendored from obsidian-kit@0.159.2, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { vaultDirname } from "../../../kit/vault-path";
 import type { App } from "obsidian";
 import { installedPlugins, isPluginInstalled } from "../../../kit-obsidian/plugin-host";
 import type { PluginInfo } from "../core/chat-context";
@@ -11,8 +12,10 @@ export async function readConfig(app: App, path: string): Promise<string | null>
   return (await app.vault.adapter.exists(path)) ? app.vault.adapter.read(path) : null;
 }
 
+/** Schreibt direkt (nicht über `replaceTextSafely`): die Ziele sind Konfigurationsdateien, die Obsidian und fremde Plugins lesen. Die kennen `.prev` nicht, und ein Abbruch zwischen den beiden
+ *  `rename` ließe die Datei fehlen (Einstellungen fielen still auf die Vorgabe). Vor jeder Änderung liegt der Stand im Schnappschuss. */
 export async function writeConfig(app: App, path: string, text: string): Promise<void> {
-  await ensureDir(app.vault.adapter, path.slice(0, Math.max(0, path.lastIndexOf("/"))));
+  await ensureDir(app.vault.adapter, vaultDirname(path));
   await app.vault.adapter.write(path, text);
 }
 
