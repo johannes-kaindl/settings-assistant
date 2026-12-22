@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/api.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { App } from "obsidian";
 import type { ApplyReport, RowOutcome } from "../core/apply-run";
 import { isValidPluginId, parseProfile } from "../core/profile";
@@ -9,7 +9,7 @@ import { OBSIDIAN_FILES, isPlainObject, targetKey, type Json, type ObsidianFile,
 import { CURRENT_STAGE, isSelfPluginId, isWritable, targetPath } from "../core/write-policy";
 import type { ProviderCallOptions, ProviderConfirmPreview, ProviderResult, ToolLang } from "../../../kit/tool-provider";
 import { createToolRunner, type ConfirmedWrite } from "../../../kit/tool-runner";
-import type { ObjectSchema } from "../../../kit/validate-input";
+import { validateInput, type ObjectSchema } from "../../../kit/validate-input";
 import { hasInvisible } from "../../../kit/visible-line";
 import { readConfig } from "./config-io";
 import { isPluginInstalled } from "../../../kit-obsidian/plugin-host";
@@ -57,14 +57,21 @@ export function sanitizeOrigin(origin: unknown): string {
   return `api:${origin}`;
 }
 
-/** Profil als Objekt oder JSON-Text; nur der Fehlercode verlässt das Plugin, nie `detail`. Die Zahlenwache (`number-loss`) greift nur am Text: In einem Objekt ist eine Zahl
- *  jenseits von 2^53 schon beim Aufrufer gerundet; wer solche Werte reicht, reicht JSON-Text. */
+/** Profil als Objekt oder JSON-Text; nur der Fehlercode verlässt das Plugin, nie `detail`. Die Zahlenwache (`number-loss`) greift am Text und am Objekt: In einem Objekt ist eine
+ *  Ganzzahl jenseits von 2^53 schon beim Aufrufer gerundet, sie wird abgelehnt; wer solche Werte reicht, reicht JSON-Text. */
 function toProfile(input: unknown): { ok: true; profile: SettingsProfile } | ApiError {
   let text: string;
   if (typeof input === "string") text = input;
   else {
-    try { text = JSON.stringify(input); } catch { return { error: "invalid-profile" }; }
+    let rounded = false;
+    try {
+      text = JSON.stringify(input, (_key, value: unknown) => {
+        if (typeof value === "number" && Number.isInteger(value) && !Number.isSafeInteger(value)) rounded = true;
+        return value;
+      });
+    } catch { return { error: "invalid-profile" }; }
     if (typeof text !== "string") return { error: "invalid-profile" };
+    if (rounded) return { error: "number-loss" };
   }
   const r = parseProfile(text);
   return r.ok ? r : { error: r.error.code };
@@ -179,8 +186,9 @@ export function createSettingsAssistantApi(deps: { app: App; service: ApplyApiSe
       if (name !== "read_settings" && name !== "propose_settings") return { error: "unknown-tool" };
       if (typeof args !== "object" || args === null || Array.isArray(args)) return BAD_ARGS;
       const a = args as Record<string, unknown>;
+      // Dasselbe Schema wie `executeTool` (Kit `tool-runner`): sonst nähme der eine Weg an, was der andere ablehnt.
+      if (!validateInput(name === "read_settings" ? READ_SCHEMA : PROPOSE_SCHEMA, a, { unknownFields: "ignore" }).ok) return BAD_ARGS;
       if (name === "read_settings") return await readSettings(a);
-      if (!("profile" in a)) return BAD_ARGS;
       return await applyProfile(a.profile, { origin: "propose_settings" });
     } catch { return FAILED; }
   }

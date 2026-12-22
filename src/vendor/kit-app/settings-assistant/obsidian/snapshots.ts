@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/snapshots.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Ein Schnappschuss je Lauf: Ablage, Liste, Altläufe, Ausdünnen und Zurückholen kommen aus dem Kit (`run-snapshot`). Hier stehen die Auswahl je Datei (Dialog)
 // und die Regel, dass Plugin-Konfigurationen nur bei abgeschaltetem Plugin geschrieben werden (`io` für `restoreRun`).
 import type { App } from "obsidian";
@@ -12,7 +12,7 @@ import type { GfsPolicy } from "../../../kit/rotation";
 import { errorMessage } from "../../../kit/error-message";
 import { escapeRegExp } from "../../../kit/regexp-escape";
 import { readConfig, removeConfig, writeConfig } from "./config-io";
-import { disablePlugin, enablePlugin, isPluginEnabled, type PluginSwitchResult } from "../../../kit-obsidian/plugin-host";
+import { disablePlugin, enablePlugin, isPluginEnabled, isPluginInstalled, type PluginSwitchResult } from "../../../kit-obsidian/plugin-host";
 
 const PLUGIN_ID = "settings-assistant";
 /** Läufe bis 0.14.0 liegen direkt unter `snapshots/<Zeit>/`; das Kit liest, holt zurück und dünnt sie dort mit den neuen (`snapshots/by-run/`) aus. */
@@ -58,8 +58,10 @@ export async function runRestore(app: App, dir: string, items: readonly RestoreI
   for (const it of items) {
     const state = restoreState(it, await ports.read(it.entry.path));
     if (state === "done") results.push({ path: it.entry.path, outcome: "restored" });
-    else if (state === "restore" || force.has(it.entry.path)) todo.push(it);
-    else results.push({ path: it.entry.path, outcome: state === "changed" ? "changed-since" : "unverified" });
+    // Eingeschaltet, aber ohne Manifest: Schreiben gelänge, das Wiedereinschalten nicht (Review W48). Die übrigen Dateien werden zurückgeholt.
+    else if (state !== "restore" && !force.has(it.entry.path)) results.push({ path: it.entry.path, outcome: state === "changed" ? "changed-since" : "unverified" });
+    else if (it.target.kind === "plugin" && ports.isEnabled(it.target.id) && !ports.isInstalled(it.target.id)) results.push({ path: it.entry.path, outcome: "error", error: "not-installed" });
+    else todo.push(it);
   }
   if (todo.length === 0) return { snapshotDir: null, results };
   const paths = todo.map((it) => it.entry.path);
@@ -167,6 +169,7 @@ export function makePorts(app: App, policy: GfsPolicy): ApplyPorts {
     write: (path, text) => writeConfig(app, path, text),
     remove: (path) => removeConfig(app, path),
     isEnabled: (id) => isPluginEnabled(app, id),
+    isInstalled: (id) => isPluginInstalled(app, id),
     disable: async (id) => { cycled(await disablePlugin(app, id, CYCLE)); },
     enable: async (id) => { cycled(await enablePlugin(app, id, CYCLE)); },
     beginSnapshot: (paths, origin, opts) => beginSnapshot(app, paths, origin, policy, opts),

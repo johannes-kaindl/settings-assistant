@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/core/cli-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/core/cli-view.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Prüfzeile am CLI; Namen, Texte und Werte filtert code-kit `cli-safe`. Was eine Antwort am CLI von Einstellungen zeigen darf. Strenger als die Prüfzeilen und die Anbieter-API, weil der Umschlag kein Geheimnis tragen darf: Ein Feld mit geheimem Namen wird weggelassen
  *  (nicht geschwärzt stehen gelassen, der Vertrag lehnt jeden Text unter so einem Namen ab), Schlüssel und Adressen mit Zugangsdaten in harmlosen Feldern werden ausgeblendet.
  *  `broad` nimmt zusätzliche Namen dazu (`key`, `passphrase`, `webhook`, `privatekey` …); für `hotkeys.json` ist es aus, dort heißt die Taste `key`.

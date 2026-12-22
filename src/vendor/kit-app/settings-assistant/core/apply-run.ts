@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.160.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/core/apply-run.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/apply-run.ts
 import { applyRows } from "./patch";
 import { parseTarget, type CheckRow } from "./reconcile";
@@ -17,6 +17,8 @@ export interface ApplyPorts {
   write(path: string, text: string): Promise<void>;
   remove(path: string): Promise<void>;
   isEnabled(pluginId: string): boolean;
+  /** Hat Obsidian ein Manifest? Ein eingeschaltetes Plugin ohne Manifest ließe sich nach dem Schreiben nicht wieder einschalten. */
+  isInstalled(pluginId: string): boolean;
   disable(pluginId: string): Promise<void>;
   enable(pluginId: string): Promise<void>;
   /** `thin: false`: `finish` dünnt nicht aus (Sicherung vor einem Zurückholen, sonst fiele womöglich der Lauf, aus dem gerade zurückgeholt wird). */
@@ -31,7 +33,8 @@ export interface ApplyReport { origin: string; snapshotDir: string | null; resul
 export async function withCycle<T>(target: Target, ports: ApplyPorts, fn: () => Promise<T>): Promise<T> {
   const cycle = target.kind === "plugin" && ports.isEnabled(target.id);
   if (cycle) await ports.disable((target as { id: string }).id);
-  try { return await fn(); } finally { if (cycle) await ports.enable((target as { id: string }).id); }
+  // Ohne Manifest scheiterte das Einschalten und überschriebe das Ergebnis von `fn` mit einem Fehler, der den Lauf stoppt.
+  try { return await fn(); } finally { if (cycle && ports.isInstalled((target as { id: string }).id)) await ports.enable((target as { id: string }).id); }
 }
 
 function groupByTarget<T extends { target: Target }>(items: readonly T[]): Array<{ target: Target; items: T[] }> {
@@ -48,9 +51,15 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
   // Zweite Prüfung neben `reconcile`: ein nicht schreibbares Ziel kommt weder in den Schnappschuss noch an `write`.
   const selected = chosen.filter((r) => isWritable(r.target));
   const blocked = chosen.filter((r) => !isWritable(r.target));
-  const groups = groupByTarget(selected);
+  // Ein seit dem Plan deinstalliertes Ziel kommt nicht in den Schnappschuss: ein Lauf ohne Änderung stünde sonst als neuester vor dem letzten echten.
+  const gone = (t: Target): boolean => t.kind === "plugin" && !ports.isInstalled(t.id);
+  const goneRows = selected.filter((r) => gone(r.target));
+  const groups = groupByTarget(selected.filter((r) => !gone(r.target)));
   const paths = groups.map((g) => targetPath(g.target, opts.configDir));
-  const results: RowResult[] = [];
+  const results: RowResult[] = goneRows.map((row): RowResult => ({ row, outcome: "error", error: "not-installed" }));
+  if (groups.length === 0 && goneRows.length > 0) {
+    return { origin: opts.origin, snapshotDir: null, results: [...results, ...blocked.map((row): RowResult => ({ row, outcome: "skipped" }))], stopped: false };
+  }
 
   let handle: SnapshotHandle;
   try { handle = await ports.beginSnapshot(paths, opts.origin); } catch (e) {
@@ -62,6 +71,8 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
   for (const [i, g] of groups.entries()) {
     const path = paths[i] ?? "";
     if (stopped) { for (const row of g.items) results.push({ row, outcome: "skipped" }); continue; }
+    // Seit dem Schnappschuss deinstalliert: nichts schreiben; das ist kein Fehler des Laufs, die übrigen Ziele folgen.
+    if (gone(g.target)) { for (const row of g.items) results.push({ row, outcome: "error", error: "not-installed" }); continue; }
     try {
       const written = await withCycle(g.target, ports, async () => {
         const text = await ports.read(path);
@@ -72,9 +83,12 @@ export async function runApply(rows: readonly CheckRow[], ports: ApplyPorts, opt
         // Wie die Drift kein Fehler des Laufs: Die Datei wird nicht angefasst, die übrigen werden geschrieben.
         if (text !== null && hasNumberRoundtripLoss(text)) return "number-loss" as const;
         const next = applyRows(text, g.items.map((row) => ({ path: row.path, desired: row.desired as Json })));
+        // Verschwindet das Manifest erst beim Abschalten, scheiterte nach dem Schreiben das Wiedereinschalten.
+        if (gone(g.target)) return "gone" as const;
         await ports.write(path, next);
         return "written" as const;
       });
+      if (written === "gone") { for (const row of g.items) results.push({ row, outcome: "error", error: "not-installed" }); continue; }
       if (written !== "written") { for (const row of g.items) results.push({ row, outcome: written }); continue; }
       const after = await ports.read(path);
       left.set(path, after);
