@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.21.2] — 2026-12-22
+
 ### Fixed
 
 - Applying or restoring no longer writes settings of an enabled plugin whose manifest is missing; execute rejects a text profile like executeTool, and rounded integers beyond 2^53.
