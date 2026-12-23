@@ -48,10 +48,11 @@ const SEQUENZ = "aendern";
 const MESSUNG = "messung";
 /**
  * Fensterform des Clips: schmal, ein Blatt, Chat und Notiz als Tabs. In 317 px Höhe (Form breit) passen beide Prüfzeilen samt Knopf nicht in den Verlauf
- * (gemessen 2026-12-23: 201 px nötig, 146 frei). `versatz`: der Ausschnitt beginnt so viele Pixel über dem Blattinhalt, denn der Anwenden-Dialog sitzt in
- * der Fenstermitte und ragt 1 px darüber hinaus; unten fällt nur Leerraum unter der Statuszeile weg.
+ * (gemessen 2026-12-23: 201 px nötig, 146 frei). `versatz`: der Ausschnitt beginnt so viele Pixel über dem Blattinhalt. Der Anwenden-Dialog sitzt in der
+ * Fenstermitte und wächst mit den Begründungen des Modells (gemessen 334 px bei einer, 350 px bei zwei zweizeiligen): mit 28 liegt die Kopfzeile
+ * des Blatts ganz im Bild, ein Dialog darf bis 388 px hoch sein, und die Statuszeile unten bleibt ganz. Ein noch höherer wird neu gefragt.
  */
-const FORM = { breite: 438, hoehe: 408, versatz: 8 };
+const FORM = { breite: 438, hoehe: 408, versatz: 28 };
 
 const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
 const DIALOG = `document.querySelector(".modal-container .modal")`;
