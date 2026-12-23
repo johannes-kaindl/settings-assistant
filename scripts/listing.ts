@@ -23,7 +23,7 @@ import { argv, cwd, env, exit } from "node:process";
 
 import { type Cdp, attachTo, bereiteInstanzVor, clearNotices, closeExtraLeaves, pollUntil, requireVisible } from "../../../tools/obsidian-cdp/cdp.js";
 import { mobilAus, mobilEin } from "../../../tools/obsidian-cdp/chat-layout.js";
-import { bereichSetzen, dunkelBereit, herkunftAus, nimmMotiv, sequenzSchrift, type Herkunft, type Motiv } from "../../../tools/obsidian-cdp/listing.js";
+import { bereichSetzen, dunkelBereit, herkunftAus, nimmMotiv, schriftAn, sequenzSchrift, type Herkunft, type Motiv } from "../../../tools/obsidian-cdp/listing.js";
 import type { Schritt } from "../../../tools/obsidian-cdp/sequenz.js";
 import { aufnehmen, ergebnisSchreiben, tasteSenden } from "../../../tools/obsidian-cdp/sequenz-aufnahme.js";
 import { capture, type Rect } from "../../../tools/obsidian-cdp/shot.js";
@@ -47,15 +47,11 @@ const TELEFON: Rect = { x: 0, y: 0, width: 440, height: 956 };
 const SEQUENZ = "aendern";
 const MESSUNG = "messung";
 /**
- * Fensterformen des Clips, in dieser Reihenfolge probiert: breit (Notiz links, Chat rechts), zuletzt schmal (nur ein Blatt). `ansicht` „blatt“ schneidet
- * den Inhalt ohne Kopfzeilen aus, „fenster“ das ganze Fenster: ein Dialog sitzt in der Fenstermitte und liegt nur dann sicher im Ausschnitt.
+ * Fensterform des Clips: schmal, ein Blatt, Chat und Notiz als Tabs. In 317 px Höhe (Form breit) passen beide Prüfzeilen samt Knopf nicht in den Verlauf
+ * (gemessen 2026-12-23: 201 px nötig, 146 frei). `versatz`: der Ausschnitt beginnt so viele Pixel über dem Blattinhalt, denn der Anwenden-Dialog sitzt in
+ * der Fenstermitte und ragt 1 px darüber hinaus; unten fällt nur Leerraum unter der Statuszeile weg.
  */
-interface Form { name: string; breite: number; hoehe: number; leiste: number | null; ansicht: "blatt" | "fenster" }
-const BREITE_FORMEN = [{ name: "breit-360", breite: 820, leiste: 360 }, { name: "breit-420", breite: 820, leiste: 420 }, { name: "breit-470", breite: 830, leiste: 470 }];
-const FORMEN: Form[] = [
-  ...(["blatt", "fenster"] as const).flatMap((ansicht) => BREITE_FORMEN.map((f) => ({ ...f, name: `${f.name}-${ansicht}`, hoehe: 317, ansicht }))),
-  ...(["blatt", "fenster"] as const).map((ansicht) => ({ name: `schmal-${ansicht}`, breite: 438, hoehe: 408, leiste: null, ansicht })),
-];
+const FORM = { breite: 438, hoehe: 408, versatz: 8 };
 
 const P = `app.plugins.plugins[${JSON.stringify(PLUGIN_ID)}]`;
 const DIALOG = `document.querySelector(".modal-container .modal")`;
@@ -303,70 +299,32 @@ const dialogLage = (cdp: Cdp, box: Rect): Promise<DialogLage> => cdp.evaluate<Di
     passt: r.top >= ${box.y} - 1 && r.bottom <= ${box.y + box.height} + 1 && r.left >= ${box.x} - 1 && r.right <= ${box.x + box.width} + 1 && k.top >= r.top && k.bottom <= r.bottom + 1 };
 `);
 
-/** Fenster auf die Form ziehen (Seitenleiste wird dafür aufgeklappt) und den Ausschnitt liefern. */
-async function ausschnitt(cdp: Cdp, form: Form): Promise<Rect> {
-  if (form.leiste !== null) {
-    await cdp.evaluate(`const rs = app.workspace.rightSplit; rs.expand(); await new Promise((r) => setTimeout(r, 800)); rs.setSize(${form.leiste}); await new Promise((r) => setTimeout(r, 600)); return true;`);
-  }
-  const blatt = await bereichSetzen(cdp, form.breite, form.hoehe, form.leiste === null ? {} : { umfang: "mit-leiste" });
-  if (form.ansicht === "blatt") return blatt;
-  const innen = await cdp.evaluate<number>(`
-    const win = window.require("electron").remote.getCurrentWindow();
-    for (let i = 0; i < 4 && Math.abs(window.innerHeight - ${form.hoehe}) >= 1; i++) {
-      const [w, h] = win.getSize();
-      win.setSize(w, h + ${form.hoehe} - window.innerHeight);
-      await new Promise((r) => setTimeout(r, 500));
-    }
-    return window.innerHeight;
-  `);
-  erwarte(Math.abs(innen - form.hoehe) <= 2, `Fenster ist ${innen} px hoch statt ${form.hoehe}`);
-  return { x: blatt.x, y: 0, width: blatt.width, height: innen };
-}
-
-/** Notiz und Chat in der gewünschten Form; liefert den Ausschnitt. */
-async function stelleForm(cdp: Cdp, form: Form): Promise<Rect> {
+/** Notiz und Chat als zwei Tabs im Hauptbereich, der Chat vorn; liefert den Ausschnitt des Clips. */
+async function stelleForm(cdp: Cdp): Promise<Rect> {
   await oeffneNotiz(cdp, NOTIZ);
-  if (form.leiste !== null) {
-    await cdp.evaluate(`await ${P}.controller.openChat(); await new Promise((r) => setTimeout(r, 600)); return true;`);
-  } else {
-    await cdp.evaluate(`
-      const leaf = app.workspace.getLeaf("tab");
-      await leaf.setViewState({ type: ${JSON.stringify(VIEW)}, active: true });
-      app.workspace.setActiveLeaf(leaf, { focus: true });
-      await new Promise((r) => setTimeout(r, 600));
-      return true;
-    `);
-  }
-  const box = await ausschnitt(cdp, form);
+  await cdp.evaluate(`
+    const leaf = app.workspace.getLeaf("tab");
+    await leaf.setViewState({ type: ${JSON.stringify(VIEW)}, active: true });
+    app.workspace.setActiveLeaf(leaf, { focus: true });
+    await new Promise((r) => setTimeout(r, 600));
+    return true;
+  `);
+  const box = await ausschnitt(cdp);
   erwarte(await pollUntil<boolean>(cdp, `return !!${EINGABE};`, 8_000, 200), "Chat-Eingabe fehlt");
   return box;
 }
 
-/** Jede Form mit einer echten Antwort messen; liefert die erste, in der Chat und Dialog zu sehen sind. */
-async function messeFormen(cdp: Cdp): Promise<Form> {
-  let gewaehlt: Form | null = null;
-  for (const form of FORMEN) {
-    try {
-      await grundzustand(cdp);
-      const box = await stelleForm(cdp, form);
-      await frage(cdp);
-      await zumKnopf(cdp);
-      const chat = await hoeheChat(cdp, box);
-      await cdp.evaluate(`${CHAT_APPLY}.click(); return true;`);
-      erwarte(await pollUntil<boolean>(cdp, `return !!${DIALOG};`, 8_000, 100), "kein Anwenden-Dialog");
-      await sleep(400);
-      const dialog = await dialogLage(cdp, box);
-      if (env.LISTING_DIAGNOSE) writeFileSync(join(env.LISTING_DIAGNOSE, `hoehe-${form.name}.png`), await capture(cdp, box, 1));
-      await dialogeZu(cdp);
-      console.log(`      · ${form.name} ${form.breite} × ${form.hoehe}: Chat braucht ${chat.noetig} px (Kopf ${chat.kopf}, Zeilen bis Knopf ${chat.zeilenBisKnopf}, Eingabe ${chat.eingabe}) von ${chat.vorhanden} → ${chat.passt ? "passt" : "passt nicht"}; Dialog ${dialog.hoehe} px, Oberkante ${dialog.oben}, rollt ${dialog.rollt} → ${dialog.passt ? "passt" : "passt nicht"}`);
-      if (chat.passt && dialog.passt) { gewaehlt = form; break; }
-    } catch (e) {
-      console.log(`      · ${form.name}: ${(e as Error).message}`);
-      await dialogeZu(cdp);
-    }
-  }
-  erwarte(gewaehlt, "in keiner Form sind Zeilen, Knopf und Dialog zugleich zu sehen: Zahlen oben");
-  return gewaehlt;
+async function ausschnitt(cdp: Cdp): Promise<Rect> {
+  const blatt = await bereichSetzen(cdp, FORM.breite, FORM.hoehe);
+  return { x: blatt.x, y: blatt.y - FORM.versatz, width: FORM.breite, height: FORM.hoehe };
+}
+
+/** Prüfpunkt eines Schritts: die Stelle, auf die das Licht fällt, liegt ganz im Ausschnitt. */
+async function imBild(cdp: Cdp, box: Rect, was: string, finde: string): Promise<void> {
+  const r = await cdp.evaluate<Rect | null>(`const e = ${finde}; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height };`);
+  erwarte(r && r.width > 1 && r.height > 1, `${was}: nicht zu sehen`);
+  erwarte(r.x >= box.x - 1 && r.y >= box.y - 1 && r.x + r.width <= box.x + box.width + 1 && r.y + r.height <= box.y + box.height + 1,
+    `${was} ragt aus dem Ausschnitt: ${Math.round(r.x - box.x)}/${Math.round(r.y - box.y)} ${Math.round(r.width)} × ${Math.round(r.height)} in ${box.width} × ${box.height}`);
 }
 
 async function anwenden(cdp: Cdp, groesse: number): Promise<void> {
@@ -526,17 +484,14 @@ async function mausKlick(cdp: Cdp, x: number, y: number): Promise<void> {
   await cdp.send("Input.dispatchMouseEvent", { ...m, type: "mouseReleased" });
 }
 
+const NOTIZ_INHALT = `app.workspace.getLeavesOfType("markdown")[0].view.contentEl`;
+
 async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
-  // Erst messen (mit echten Antworten), dann in der passenden Form neu beginnen und aufnehmen.
-  const form = await messeFormen(cdp);
-  return mitAnlaeufen(SEQUENZ, 3, async (anlauf) => {
+  return mitAnlaeufen(SEQUENZ, 4, async (anlauf) => {
     await grundzustand(cdp);
-    const box = await stelleForm(cdp, form);
+    const box = await stelleForm(cdp);
     await tippe(cdp, FRAGE);
     await zeigerWeg(cdp);
-    await dunkelBereit(cdp, { zoom: 1, hinweise: true });
-    // `dunkelBereit` klappt die Seitenleisten zu: Form noch einmal herstellen.
-    await ausschnitt(cdp, form);
     await cdp.evaluate(`${EINGABE}.focus(); return true;`);
     await sleep(600);
     const stellen: { key: string; stelle: number[] }[] = [];
@@ -553,7 +508,10 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
       klicks.push({ key, x: Number(((p.x - box.x) / box.width).toFixed(4)), y: Number(((p.y - box.y) / box.height).toFixed(4)) });
       await mausKlick(cdp, p.x, p.y);
     };
+    // Schritt 1: die Eingabe mit der getippten Frage.
+    await imBild(cdp, box, "Eingabe", EINGABE);
     await lage("Eingabe", EINGABE);
+    let schriftPx = 0;
     let gesendet = 0;
     let fertig = 0;
     let gelesen: Antwort = { text: "", groesse: 0 };
@@ -564,9 +522,13 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
         aktion: async () => {
           gelesen = await antwort(cdp);
           fertig = Date.now();
+          // Schritt 2: beide Zeilen und der Knopf zugleich; dafür wird bis zum Knopf gerollt.
           await zumKnopf(cdp);
           const h = await hoeheChat(cdp, box);
+          console.log(`      · Vorschlag: nötig ${h.noetig} px (Zeilen bis Knopf ${h.zeilenBisKnopf}), Ausschnitt ${h.vorhanden}`);
           erwarte(h.passt, `Zeilen und Knopf passen nicht: nötig ${h.noetig} px, vorhanden ${h.vorhanden}`);
+          await imBild(cdp, box, "Knopf", CHAT_APPLY);
+          schriftPx = await schriftAn(cdp, ".sa-chat-block .sa-row-path");
           await lage("Zeilen", `${CHAT_APPLY}.closest(".sa-chat-block").querySelector(".sa-rows")`);
           await lage("Knopf", CHAT_APPLY);
         },
@@ -578,6 +540,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
           erwarte(await pollUntil<boolean>(cdp, `return !!${DIALOG};`, 8_000, 100), "kein Anwenden-Dialog");
           await zeigerWeg(cdp);
           await sleep(400);
+          // Schritt 3: der ganze Dialog samt Bestätigen-Knopf.
           const l = await dialogLage(cdp, box);
           erwarte(l.passt, `der Dialog passt nicht (${l.hoehe} px, Oberkante ${l.oben}, rollt ${l.rollt})`);
           await lage("BestaetigenKnopf", DIALOG_OK);
@@ -590,28 +553,30 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
           await klick("Bestaetigen", DIALOG_OK);
           await zeigerWeg(cdp);
           await aufWirkung(cdp, gelesen.groesse);
-          // Schmale Form: die Notiz liegt im Tab daneben.
-          if (form.leiste === null) {
-            await cdp.evaluate(`const l = app.workspace.getLeavesOfType("markdown")[0]; app.workspace.setActiveLeaf(l, { focus: true }); await new Promise((r) => setTimeout(r, 900)); return true;`);
-          }
-          await lage("Notiz", `app.workspace.getLeavesOfType("markdown")[0].view.contentEl`);
+          // Ergebnis: die Notiz im Tab daneben. Die Meldung läge in diesem schmalen Fenster über der Wirkung; wer sie anklickt, räumt sie weg.
+          await clearNotices(cdp);
+          await cdp.evaluate(`app.workspace.setActiveLeaf(app.workspace.getLeavesOfType("markdown")[0], { focus: true }); await new Promise((r) => setTimeout(r, 900)); return true;`);
+          await imBild(cdp, box, "erste Überschrift", `${NOTIZ_INHALT}.querySelector(".markdown-preview-view h2")`);
+          await imBild(cdp, box, "erster Listeneintrag", `${NOTIZ_INHALT}.querySelector(".markdown-preview-view li")`);
+          const px = await schriftAn(cdp, ".workspace-leaf.mod-active .markdown-preview-view li");
+          erwarte(px === gelesen.groesse, `die Notiz zeigt ${px} px statt ${gelesen.groesse}`);
+          await lage("Notiz", NOTIZ_INHALT);
         },
       },
     ];
     const dpr = await cdp.evaluate<number>("return window.devicePixelRatio;");
     const herk: Record<string, unknown> = {
-      ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian)", zoom: 1, inhalt: LISTING, form,
+      ...herkunft, license: "AGPL-3.0-or-later", theme: "Standard dunkel (Obsidian)", zoom: 1, inhalt: LISTING, form: FORM,
       modell: MODELL, endpunkt: "LM Studio, lokal (Durchreicher nur für CORS)", prompt: FRAGE, anlauf, klicks, stellen,
     };
     const ergebnis = await aufnehmen(cdp, SEQUENZ, schritte, { outDir: join(OUT_DIR, SEQUENZ), modus: "schritt", clip: box, scale: SEQUENZ_DICHTE / dpr, anschlag: 0.1, vorhalt: 0.8, herkunft: herk });
     herk.wartezeit_ms = fertig - gesendet;
     herk.antwort = gelesen.text;
-    protokoll[SEQUENZ] = { anlauf, form: form.name, antwort: gelesen.text, wartezeit_ms: herk.wartezeit_ms };
-    const schrift = await sequenzSchrift(cdp, ".sa-chat-block .sa-row-path", ergebnis.pixel_je_css);
+    protokoll[SEQUENZ] = { anlauf, form: FORM, antwort: gelesen.text, wartezeit_ms: herk.wartezeit_ms };
+    // Der Chat liegt am Ende hinter der Notiz: seine Schrift wurde beim Vorschlag gemessen.
+    const schrift = await sequenzSchrift(cdp, () => Promise.resolve(schriftPx), ergebnis.pixel_je_css);
     erwarte(Math.abs(schrift.dichte - SEQUENZ_DICHTE) < 0.05, `Sequenz: Dichte ${schrift.dichte} statt ${SEQUENZ_DICHTE}`);
-    console.log(`      · Form ${form.name}, Enter bis Antwort ${String(herk.wartezeit_ms)} ms`);
-    await clearNotices(cdp);
-    await dunkelBereit(cdp, { zoom: 1 });
+    console.log(`      · Enter bis Antwort ${String(herk.wartezeit_ms)} ms`);
     return ergebnisSchreiben(join(OUT_DIR, SEQUENZ), { ...ergebnis, ...schrift });
   });
 }
