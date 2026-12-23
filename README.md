@@ -20,13 +20,13 @@ Settings live in JSON files inside your configuration folder, and changing them 
 - **Chat input your way.** In the settings under **Chat input** you choose whether the input sits at the bottom or the top and whether Enter sends. The command **Toggle thinking** switches a model's thinking on and off, where the model allows it.
 - **Hotkeys too.** Besides each plugin's `data.json`, version 1 can write `hotkeys.json`. The other Obsidian files can be read and appear as read-only rows.
 - **For other plugins.** A small, versioned API offers redacted reading, a plan, and a write path with its own confirmation dialog. See [`docs/API.md`](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/API.md).
-- **Model-agnostic and local.** No model name is hard-coded. Endpoints come from the LLM Endpoint Manager if it is installed, otherwise from a local list in the settings. API keys of that list are stored in Obsidian's secret storage, not in `data.json`.
+- **Model-agnostic, local by default.** No model name is hard-coded. Endpoints come from the LLM Endpoint Manager if it is installed, otherwise from a local list in the settings. API keys of that list are stored in Obsidian's secret storage, not in `data.json`.
 - **Bilingual interface.** English is canonical; the interface follows Obsidian's display language and ships a full German translation.
 
 ## Requirements
 
 - **Obsidian 1.15.1+** (desktop or mobile; the chat was measured in Obsidian's mobile emulation on the desktop, not yet on a device). The floor follows the current public Obsidian version.
-- **For the chat only:** an OpenAI-compatible local server with a chat model loaded, such as [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) or MLX — or the LLM Endpoint Manager plugin, which supplies the endpoints. New to local LLMs? The **[local LLM setup guide](https://jkaindl.de/uplink/llm-setup/)** walks you through server, model and access end to end. Profiles in notes work without any model.
+- **For the chat only:** an OpenAI-compatible server with a chat model loaded, usually a local one, such as [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) or MLX — or the LLM Endpoint Manager plugin, which supplies the endpoints. New to local LLMs? The **[local LLM setup guide](https://jkaindl.de/uplink/llm-setup/)** walks you through server, model and access end to end. Profiles in notes work without any model.
 - **Not covered in version 1:** appearance and CSS, and writing `app.json`, `appearance.json`, `core-plugins.json` or `community-plugins.json`. See [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md).
 
 ## Install
@@ -123,7 +123,7 @@ $ obsidian settings-assistant:restore id=2026-01-02T03-04-05 format=json
 
 **Secrets.** Fields with a secret-looking name are not listed, keys and credentials inside other texts are blanked, and `data.withheld` names the places. In `plan`, a row with such a value shows no value and does not say whether it would change. The command line is stricter than the check rows in the app and also hides names such as `key`, `passphrase` or `webhook` (not in `hotkeys.json`), so some harmless fields are missing too. Recognition goes by names and text patterns: a secret under a harmless name without a recognisable pattern, for example inside the path of a web address, is shown. The settings of Settings Assistant itself are not readable.
 
-None of these commands writes a file, creates a snapshot, opens a dialog or switches a plugin off.
+Apart from `export`, none of these commands writes a file; none of them creates a snapshot, opens a dialog or switches a plugin off.
 
 ## Configuration
 
