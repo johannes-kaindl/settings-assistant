@@ -27,7 +27,7 @@ Settings live in JSON files inside your configuration folder, and changing them 
 
 ## Requirements
 
-- **Obsidian 1.15.1+** (desktop or mobile; the chat was measured in Obsidian's mobile emulation on the desktop, not yet on a device). The floor follows the current public Obsidian version.
+- **Obsidian 1.16.2+** (desktop or mobile; the chat was measured in Obsidian's mobile emulation on the desktop, not yet on a device). The floor follows the current public Obsidian version.
 - **For the chat only:** an OpenAI-compatible server with a chat model loaded, usually a local one, such as [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) or MLX — or the LLM Endpoint Manager plugin, which supplies the endpoints. New to local LLMs? The **[local LLM setup guide](https://jkaindl.de/uplink/llm-setup/)** walks you through server, model and access end to end. Profiles in notes work without any model.
 - **Not covered in version 1:** appearance and CSS, and writing `app.json`, `appearance.json`, `core-plugins.json` or `community-plugins.json`. See [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md).
 

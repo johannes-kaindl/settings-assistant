@@ -27,7 +27,7 @@ Einstellungen liegen als JSON-Dateien im Konfigurationsordner, und sie von Hand 
 
 ## Voraussetzungen
 
-- **Obsidian 1.15.1+** (Desktop oder Mobil; der Chat ist in der Mobil-Emulation von Obsidian am Desktop gemessen, noch nicht auf einem Gerät). Die Mindestversion folgt der aktuellen öffentlichen Obsidian-Version.
+- **Obsidian 1.16.2+** (Desktop oder Mobil; der Chat ist in der Mobil-Emulation von Obsidian am Desktop gemessen, noch nicht auf einem Gerät). Die Mindestversion folgt der aktuellen öffentlichen Obsidian-Version.
 - **Nur für den Chat:** ein OpenAI-kompatibler Server mit geladenem Chat-Modell, meist ein lokaler, etwa [LM Studio](https://lmstudio.ai), [Ollama](https://ollama.com) oder MLX — oder das Plugin LLM Endpoint Manager, das die Endpunkte liefert. Neu bei lokalen LLMs? Der **[Setup-Guide für lokale LLMs](https://jkaindl.de/uplink/llm-setup/)** führt dich von Server über Modell bis zum Zugriff. Profile in Notizen funktionieren ohne jedes Modell.
 - **In Version 1 nicht enthalten:** Erscheinungsbild und CSS sowie das Schreiben von `app.json`, `appearance.json`, `core-plugins.json` und `community-plugins.json`. Siehe [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md) (Englisch).
 
