@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: tutorial
+summary: "This walk-through takes you from a fresh install to one setting changed through a profile, and back again."
+---
+
 # Getting started: First profile
 
 This walk-through takes you from a fresh install to one setting changed through a profile, and back again. It needs about ten minutes, one other plugin whose settings you can change safely, and no language model.

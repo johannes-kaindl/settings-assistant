@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: reference
+summary: "A profile is JSON, in the same notation as the files it targets, so types stay exact: 128000 stays a number, \"on\" stays text."
+---
+
 # Profile format
 
 A profile is JSON, in the same notation as the files it targets, so types stay exact: `128000` stays a number, `"on"` stays text. It lives in a fenced code block with the language `settings-profile` in any note, or it is produced by the chat or handed over through the [API](API.md).

@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: reference
+summary: "API keys, also those of the local endpoint list used without the LLM Endpoint Manager, are kept in Obsidian's secret storage."
+---
+
 # Known limits
 
 ## Version 1 scope

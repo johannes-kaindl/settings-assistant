@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: reference
+summary: "Plugin API v1 for redacted reading of settings, planning changes and a write path with its own confirmation."
+---
+
 # Plugin API v1
 
 `settings-assistant` (change settings by profile or chat, with a diff, a snapshot and without recognised secrets) offers other Obsidian plugins a narrow, versioned API: redacted reading of settings, a plan (never writes), a write path with its own confirmation dialog, and two tool definitions for foreign agent loops.

@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: internal
+summary: "Ausgelagert aus der AGENTS.md (CORE-AGENT-15: Kontext wohnt nach seinem Auslöser)."
+---
+
 # Architektur im Detail — Module und Adapter
 
 Ausgelagert aus der `AGENTS.md` (CORE-AGENT-15: Kontext wohnt nach seinem Auslöser). Lies sie, wenn du einen Kern- oder Adapter-Baustein anfasst.

@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: explanation
+summary: "A profile is meant to be copied: into another vault, into a note you sync, into a chat prompt."
+---
+
 # Why secrets are left out
 
 A profile is meant to be copied: into another vault, into a note you sync, into a chat prompt. A settings file is full of things that must not be copied that way — API keys, tokens, passwords, cookies, mail addresses. Settings Assistant therefore keeps the ones it recognises out of every path that leaves the plugin (see [where the rule stops](#where-the-rule-stops)), and shows the omission instead of hiding it.

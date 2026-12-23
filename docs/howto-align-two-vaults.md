@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: how-to
+summary: "A plugin cannot read another vault through Obsidian's API."
+---
+
 # Align two vaults
 
 A plugin cannot read another vault through Obsidian's API. Aligning two vaults therefore goes through a profile note: you create it in vault A, move it to vault B with whatever you already use (sync, copy), and apply it there.

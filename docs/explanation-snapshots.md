@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: explanation
+summary: "A write to a settings file is hard to see and easy to regret."
+---
+
 # Snapshots and retention
 
 A write to a settings file is hard to see and easy to regret. So before the plugin changes anything, it saves the files it is about to change. This page explains what is saved, how long it stays, and how taking a change back decides what it may touch.
