@@ -13,7 +13,7 @@
  * lsof -nP -iTCP:<PORT> -sTCP:LISTEN                         # Port frei?
  * python3 ~/.claude/hooks/obsidian-cdp-lock.py acquire --label settings-assistant --intent "shots.ts" --exclusive focus --port <PORT> --ttl 300
  * npm run shots -- --port <PORT>                              # alles aufnehmen (frischer Prozess je Lauf)
- * npm run shots -- --port <PORT> --only hero.png              # ein Bild
+ * npm run shots -- --port <PORT> --only chat.png              # ein Bild
  * npm run shots -- --list                                   # Vertrag anzeigen
  * python3 ~/.claude/hooks/obsidian-cdp-lock.py release
  * ```
@@ -147,7 +147,7 @@ async function bereiteVor(cdp: Cdp): Promise<void> {
 
 interface Shot {
   name: string;
-  klasse: "hero" | "feature" | "detail";
+  klasse: "feature" | "detail";
   /** Stellt den Zustand her und liefert den Bildausschnitt (null = nicht aufnehmbar). */
   run(cdp: Cdp, port: number, fake: FakeEndpoint): Promise<Rect | null>;
 }
@@ -222,21 +222,6 @@ async function setzeEndpunkt(cdp: Cdp, fake: FakeEndpoint): Promise<boolean> {
 }
 
 const SHOTS: Shot[] = [
-  {
-    name: "hero.png",
-    klasse: "hero",
-    async run(cdp) {
-      await stelleDemoDatenHer(cdp);
-      if (!(await oeffneProfilNotiz(cdp))) return null;
-      await sleep(600);
-      const sizer = await boxOf(cdp, ".workspace-leaf.mod-active .markdown-reading-view .markdown-preview-sizer", 16);
-      const block = await boxOf(cdp, ".workspace-leaf.mod-active .markdown-reading-view .sa-profile", 16);
-      if (!sizer || !block) return null;
-      // Von der Ueberschrift der Notiz bis unter den Anwenden-Knopf — kein Weissraum darunter.
-      // Querformat (Hero: H <= B) ist bei Breite der Lesespalte erfuellt, die Hoehe wird trotzdem gedeckelt.
-      return { ...sizer, height: Math.min(block.y + block.height - sizer.y, sizer.width) };
-    },
-  },
   {
     name: "apply-dialog.png",
     klasse: "feature",

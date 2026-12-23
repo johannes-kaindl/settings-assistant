@@ -6,7 +6,9 @@
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
-<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero.png" width="820" alt="A note with a settings profile: each key as a row — will change, already set, key not found, and a locked secret — and an Apply button"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero-clip.webp" width="800" alt="The settings chat proposes two changes for an example plugin with old and new values; Apply 2 changes is clicked in the chat and again in the confirm dialog, then a note shows bigger text and highlighted headings"></p>
+
+Ask the settings chat for a change, check old and new value, then confirm. The wait for the model is shortened here: it took 13.8 s in this recording, while other renders ran on the same machine (`qwen/qwen4-35b-a3b` in LM Studio). “Reading Comfort” is an example plugin made for this recording; you will not find it in the community store.
 
 Settings live in JSON files inside your configuration folder, and changing them by hand is easy to get wrong and hard to undo. Settings Assistant puts a review step in between: you describe the change as a profile (or ask the chat to draft one), the plugin compares it with the current state, shows every difference, and writes only what you tick — after saving a snapshot you can restore later.
 
