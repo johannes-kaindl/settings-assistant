@@ -89,4 +89,4 @@ Only these sentences are shown. The parser's own message for invalid JSON is nev
 
 ## Secrets in a profile
 
-A secret value in a profile is not written and not transferred; the row is **secret — never transferred via profiles. Set it in the plugin's settings.** See [Why secrets never travel](explanation-secrets.md).
+A secret value in a profile is not written and not transferred; the row is **secret — never transferred via profiles. Set it in the plugin's settings.** See [Why secrets are left out](explanation-secrets.md).

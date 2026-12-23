@@ -17,6 +17,6 @@ A plugin cannot read another vault through Obsidian's API. Aligning two vaults t
 
 ## Things to know
 
-- Secrets are never part of a profile. A row marked **secret — never transferred via profiles. Set it in the plugin's settings.** stays for you to set by hand in vault B, with an **Open settings** button to the plugin. See [Why secrets never travel](explanation-secrets.md).
+- Recognised secrets are never part of a profile. A row marked **secret — never transferred via profiles. Set it in the plugin's settings.** stays for you to set by hand in vault B, with an **Open settings** button to the plugin. See [Why secrets are left out](explanation-secrets.md).
 - Lists are replaced as a whole, never merged. If vault B has an extra list entry, the profile removes it. See [Profile format](reference-profile-format.md#merging).
 - A profile written by a newer version of the plugin is refused with `made by a newer version (vN) — update Settings Assistant`. Update vault B's plugin first.

@@ -1,6 +1,6 @@
 # Contributing to Settings Assistant
 
-Thanks for your interest in improving **Settings Assistant**, an Obsidian plugin. Change app and plugin settings through reviewed profiles or a local-LLM chat — with secrets left out, a diff before every write, and snapshots to roll back.
+Thanks for your interest in improving **Settings Assistant**, an Obsidian plugin. Change plugin settings and hotkeys through reviewed profiles or an LLM chat — recognised secrets left out, a diff before applying, and snapshots to roll back.
 
 Bug reports, fixes, documentation and feature ideas are all welcome. Before you start, please skim [`AGENTS.md`](AGENTS.md) in the repo root: it holds the architecture and the engineering conventions. This document is the contributor-facing summary. Deviate when you have a good reason, and say why in the pull request.
 

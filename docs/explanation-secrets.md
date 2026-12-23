@@ -1,10 +1,10 @@
-# Why secrets never travel
+# Why secrets are left out
 
-A profile is meant to be copied: into another vault, into a note you sync, into a chat prompt. A settings file is full of things that must not be copied that way — API keys, tokens, passwords, cookies, mail addresses. Settings Assistant therefore keeps them out of every path that leaves the plugin, and shows the omission instead of hiding it.
+A profile is meant to be copied: into another vault, into a note you sync, into a chat prompt. A settings file is full of things that must not be copied that way — API keys, tokens, passwords, cookies, mail addresses. Settings Assistant therefore keeps the ones it recognises out of every path that leaves the plugin (see [where the rule stops](#where-the-rule-stops)), and shows the omission instead of hiding it.
 
 ## What stays out
 
-A secret value is never written by a profile, never put into a profile you save, never sent to the language model and never returned through the plugin API. Where a secret sits, the check rows show a row of its own, **secret — never transferred via profiles. Set it in the plugin's settings.**, with the plugin and the key, no value, and an **Open settings** button to the plugin's settings tab. In the chat, a secret appears in the context as `🔒`, and the fold-out **Sent context** lists the **Withheld keys (names only)**. **Save as profile note** writes `🔒` for a withheld value.
+A recognised secret value is never written by a profile, never put into a profile you save, never sent to the language model and never returned through the plugin API. Where a secret sits, the check rows show a row of its own, **secret — never transferred via profiles. Set it in the plugin's settings.**, with the plugin and the key, no value, and an **Open settings** button to the plugin's settings tab. In the chat, a secret appears in the context as `🔒`, and the fold-out **Sent context** lists the **Withheld keys (names only)**. **Save as profile note** writes `🔒` for a withheld value.
 
 ## The rule
 
@@ -33,7 +33,7 @@ Matching the name alone is what comparable tools do, and it is too coarse. Measu
 
 ## Endpoint keys
 
-The API keys of this plugin's own endpoint list are not kept in `data.json`. They are stored in Obsidian's secret storage, and `data.json` holds only a reference. That is why the plugin needs Obsidian 1.11.4 or newer. An older plaintext key is moved there at the first start and removed from the file.
+The API keys of this plugin's own endpoint list are not kept in `data.json`. They are stored in Obsidian's secret storage, and `data.json` holds only a reference. The plugin requires Obsidian 1.15.1 or newer. An older plaintext key is moved there at the first start and removed from the file.
 
 ## Where the rule stops
 

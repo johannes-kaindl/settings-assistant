@@ -4,13 +4,13 @@ This walk-through takes you from a fresh install to one setting changed through 
 
 ## 1. Install and enable the plugin
 
-Follow the [manual install in the README](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.md#install), then enable **Settings Assistant** under **Settings → Community plugins**. The plugin needs Obsidian 1.11.4 or newer.
+Follow the [manual install in the README](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.md#install), then enable **Settings Assistant** under **Settings → Community plugins**. The plugin needs Obsidian 1.15.1 or newer.
 
 Open **Settings → Settings Assistant**. The first row is **Help**; below it you will find the endpoint (each row with its model), **Request** and **Snapshots**. You do not need to set any of them for a profile in a note.
 
 ## 2. Pick a setting to change
 
-Choose another plugin and one setting you know the key of. Settings live in `<vault>/.obsidian/plugins/<plugin-id>/data.json`, and the key is the name that stands in that file. For this tutorial the value should be harmless, such as a number of items or a true/false switch. Avoid anything that looks like a key or a password; those are left out on purpose (see [Why secrets never travel](explanation-secrets.md)).
+Choose another plugin and one setting you know the key of. Settings live in `<vault>/.obsidian/plugins/<plugin-id>/data.json`, and the key is the name that stands in that file. For this tutorial the value should be harmless, such as a number of items or a true/false switch. Avoid anything that looks like a key or a password; those are left out on purpose (see [Why secrets are left out](explanation-secrets.md)).
 
 The plugin id is the folder name under `plugins/`. In the example below the plugin id is `my-plugin` and the key is `maxRounds`; replace both with your own.
 

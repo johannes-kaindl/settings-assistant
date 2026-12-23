@@ -16,7 +16,7 @@ Organised after [Diátaxis](https://diataxis.fr/): learning something, getting s
 | **[Check rows](reference-check-rows.md)** | Reference. Every row status with its exact text, and the outcomes after an apply. |
 | **[Known limits](reference-known-limits.md)** | Reference. What version 1 does not do, and the small quirks that are known. |
 | **[Plugin API v1](API.md)** | Reference, for plugin authors. Redacted reading, plan, apply, tool definitions. |
-| **[Why secrets never travel](explanation-secrets.md)** | Explanation. The rule, why it looks at names and values together, and where it stops. |
+| **[Why secrets are left out](explanation-secrets.md)** | Explanation. The rule, why it looks at names and values together, and where it stops. |
 | **[Snapshots and retention](explanation-snapshots.md)** | Explanation. What is saved before a write, how long it stays, how a restore decides. |
 
 The [README](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.md) covers what the plugin does, how to install it and every setting.

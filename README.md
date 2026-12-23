@@ -2,7 +2,7 @@
 
 > 🇬🇧 English · [🇩🇪 Deutsch](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.de.md)
 
-**Change app and plugin settings through reviewed profiles or a local-LLM chat — with secrets left out, a diff before every write, and snapshots to roll back.**
+**Change plugin settings and hotkeys through reviewed profiles or an LLM chat — recognised secrets left out, a diff before applying, and snapshots to roll back.**
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
@@ -13,10 +13,10 @@ Settings live in JSON files inside your configuration folder, and changing them 
 ## What it does
 
 - **Profiles as notes.** A fenced block with the language `settings-profile` holds the settings you want. In reading view it shows a live comparison with the current state and an apply button. The same profile applied in another vault brings two vaults in line.
-- **A diff before every write.** Each key becomes a check row: will change, already set, key not found, plugin not installed, and so on. Rows that would change something are ticked, everything else is not. Nothing is written until you confirm.
-- **Secrets never travel.** Values under names like `apiKey`, `token`, `password` or `authorization`, and text that looks like a key or token (`sk-…`, `AKIA…`, `Bearer …`) in any field, are left out of profiles, chat context, saved notes and the API. They appear as a locked row with a button to the plugin's own settings. Snapshots copy a file unchanged, secrets included, and stay in your configuration folder; see [Why secrets never travel](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-secrets.md#where-the-rule-stops).
+- **A diff before every apply.** Each key becomes a check row: will change, already set, key not found, plugin not installed, and so on. Rows that would change something are ticked, everything else is not. Nothing is written until you confirm. Restoring a snapshot lists the affected files and whether they changed since, not the values.
+- **Recognised secrets are left out.** Values under names like `apiKey`, `token`, `password` or `authorization`, and text that looks like a key or token (`sk-…`, `AKIA…`, `Bearer …`) in any field, are left out of profiles, chat context, saved notes and the API. They appear as a locked row with a button to the plugin's own settings. Recognition goes by field name and key shape, so a secret under a harmless name without a recognisable pattern is not caught. Snapshots copy a file unchanged, secrets included, and stay in your configuration folder; see [Why secrets are left out](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-secrets.md#where-the-rule-stops).
 - **Snapshots and undo.** Before any write the affected files are saved. The command **Undo last apply** and the snapshot list in the settings restore them, with a per-file check whether the file changed since.
-- **A settings chat.** A chat with your local model (in the sidebar, on a phone as a tab) drafts a profile from a question. You see exactly what was sent, which keys were withheld, and the raw profile block. The chat never writes by itself. Past chats can be filed in your vault and opened again (off until you switch them on).
+- **A settings chat.** A chat with your local model (in the sidebar, on a phone as a tab) drafts a profile from a question. Under each question you see the plugins, the withheld keys, the endpoint and the prompt with the settings and your current question; earlier turns of the conversation are sent along but not shown again there. You also see the raw profile block. The chat never writes by itself. Past chats can be filed in your vault and opened again (off until you switch them on).
 - **Chat input your way.** In the settings under **Chat input** you choose whether the input sits at the bottom or the top and whether Enter sends. The command **Toggle thinking** switches a model's thinking on and off, where the model allows it.
 - **Hotkeys too.** Besides each plugin's `data.json`, version 1 can write `hotkeys.json`. The other Obsidian files can be read and appear as read-only rows.
 - **For other plugins.** A small, versioned API offers redacted reading, a plan, and a write path with its own confirmation dialog. See [`docs/API.md`](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/API.md).
@@ -84,7 +84,7 @@ The walk-through [First profile](https://github.com/johannes-kaindl/settings-ass
 
 The plugin adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; it exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The command line exits with code 0 even when a call fails: a failure is a line that starts with `Error: ` on standard output, or `"ok": false` with `format=json`.
 
-**Nothing is applied or restored from the command line.** The promise of a diff before every write holds there too: writing settings stays in the app behind its dialogs. The one command that writes, `export`, only creates a new note. The chat is not available there.
+**Nothing is applied or restored from the command line.** The rule of a diff before applying holds there too: writing settings stays in the app behind its dialogs. The one command that writes, `export`, only creates a new note. The chat is not available there.
 
 | Command | Parameters | What it does |
 |---|---|---|
@@ -154,7 +154,7 @@ Writing is limited to `plugins/<id>/data.json` of other plugins and `hotkeys.jso
 - [Troubleshooting](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/troubleshooting.md) — the exact message, its cause and the fix.
 - [Align two vaults](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/howto-align-two-vaults.md) and [Ask the chat](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/howto-ask-the-chat.md) — task-oriented guides.
 - [Profile format](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-profile-format.md), [Check rows](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-check-rows.md) and [Known limits](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/reference-known-limits.md) — reference.
-- [Why secrets never travel](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-secrets.md) and [Snapshots and retention](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-snapshots.md) — explanation.
+- [Why secrets are left out](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-secrets.md) and [Snapshots and retention](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/explanation-snapshots.md) — explanation.
 - [Plugin API v1](https://github.com/johannes-kaindl/settings-assistant/blob/main/docs/API.md) — for plugin authors.
 
 ## Contributing
