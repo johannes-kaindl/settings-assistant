@@ -1,7 +1,7 @@
 {
   "id": "settings-assistant",
   "name": "Settings Assistant",
-  "version": "0.21.3",
+  "version": "0.21.4",
   "minAppVersion": "1.16.2",
   "description": "Change plugin settings and hotkeys through reviewed profiles or an LLM chat — recognised secrets left out, a diff before applying, and snapshots to roll back.",
   "author": "Johannes Kaindl",

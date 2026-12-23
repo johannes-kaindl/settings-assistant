@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.21.4] — 2026-12-23
+
 ### Fixed
 
 - Docs: export is the one command that writes; the chat server is local by default only.
