@@ -339,7 +339,9 @@ async function aufWirkung(cdp: Cdp, groesse: number): Promise<void> {
   erwarte(await pollUntil<boolean>(cdp, `
     const d = JSON.parse(await app.vault.adapter.read(app.vault.configDir + "/plugins/" + ${JSON.stringify(DEMO_ID)} + "/data.json"));
     return !document.querySelector(".modal-container") && d.fontSizePx === ${groesse} && d.highlightHeadings === true && d.dictionaryApiKey === ${JSON.stringify(DEMO_DATEN.dictionaryApiKey)}
-      && document.body.classList.contains("reading-comfort-headings") && document.body.style.getPropertyValue("--reading-comfort-size") === "${groesse}px";
+      && document.body.classList.contains("reading-comfort-headings") && document.body.style.getPropertyValue("--reading-comfort-size") === "${groesse}px"
+      // Die Klasse allein färbt nichts: eine gerenderte Überschrift muss auch wirklich hinterlegt sein.
+      && [...document.querySelectorAll(".markdown-preview-view h2")].every((h) => getComputedStyle(h).backgroundColor !== "rgba(0, 0, 0, 0)");
   `, 15_000, 250), "nach dem Anwenden fehlt die Wirkung");
   await sleep(700);
 }

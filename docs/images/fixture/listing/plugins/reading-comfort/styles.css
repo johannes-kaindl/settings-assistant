@@ -4,7 +4,7 @@ body.reading-comfort-size .markdown-source-view.mod-cm6 .cm-scroller {
 }
 body.reading-comfort-headings .markdown-preview-view :is(h1, h2, h3),
 body.reading-comfort-headings .markdown-source-view.mod-cm6 .cm-line.HyperMD-header {
-  background-color: var(--text-highlight-bg);
+  background-color: rgba(var(--color-yellow-rgb), 0.35);
   border-radius: var(--radius-s);
   padding-inline: 0.3em;
 }
