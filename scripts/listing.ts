@@ -553,8 +553,7 @@ async function sequenz(cdp: Cdp, herkunft: Herkunft): Promise<string> {
           await klick("Bestaetigen", DIALOG_OK);
           await zeigerWeg(cdp);
           await aufWirkung(cdp, gelesen.groesse);
-          // Ergebnis: die Notiz im Tab daneben. Die Meldung läge in diesem schmalen Fenster über der Wirkung; wer sie anklickt, räumt sie weg.
-          await clearNotices(cdp);
+          // Ergebnis: die Notiz im Tab daneben. Hinweise sind wie in den Standbildern ausgeblendet: die Meldung läge in diesem schmalen Fenster über der Wirkung.
           await cdp.evaluate(`app.workspace.setActiveLeaf(app.workspace.getLeavesOfType("markdown")[0], { focus: true }); await new Promise((r) => setTimeout(r, 900)); return true;`);
           await imBild(cdp, box, "erste Überschrift", `${NOTIZ_INHALT}.querySelector(".markdown-preview-view h2")`);
           await imBild(cdp, box, "erster Listeneintrag", `${NOTIZ_INHALT}.querySelector(".markdown-preview-view li")`);

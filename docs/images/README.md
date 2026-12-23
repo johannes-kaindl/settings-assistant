@@ -49,7 +49,7 @@ Aufnahmen für die Store-Bilder und den README-Clip, die `clipwerk` setzt (`plug
 | Motiv | Muss zeigen |
 |---|---|
 | `messung` | Kein Bild: die Frage dreimal im Plugin, Sampling der Anfrage, der Schlüssel des Beispiel-Plugins steht nicht darin. |
-| `aendern` | Sequenz, 438 × 408: Frage, Antwort mit zwei Zeilen und Knopf, Dialog, dann die veränderte Notiz im Nachbartab (Meldung weggeklickt). Geprüft je Schritt: die beleuchtete Stelle liegt ganz im Ausschnitt. |
+| `aendern` | Sequenz, 438 × 408: Frage, Antwort mit zwei Zeilen und Knopf, Dialog, dann die veränderte Notiz im Nachbartab (Hinweise ausgeblendet, die Meldung läge über der Wirkung). Geprüft je Schritt: die beleuchtete Stelle liegt ganz im Ausschnitt. |
 | `ergebnis` | Chat mit zwei Zeilen und „Apply 2 changes“. |
 | `vorher`, `nachher` | Dieselbe Notiz vor und nach dem echten Anwenden, ohne Meldung. |
 | `bedienung` | Dialog „Apply settings“: zwei angehakte Zeilen, Neulade-Hinweis, gesperrte Zeile. |
