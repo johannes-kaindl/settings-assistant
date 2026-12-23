@@ -1,3 +1,9 @@
+---
+plugin: settings-assistant
+bereich: reference
+summary: "Before anything is written, the profile is compared with the files."
+---
+
 # Check rows
 
 Before anything is written, the profile is compared with the files. Each leaf value of the profile becomes one row. The same rows appear in a profile note, in the chat and in the apply dialog.
