@@ -4,7 +4,7 @@
 
 **Change plugin settings and hotkeys through reviewed profiles or an LLM chat — recognised secrets left out, a diff before applying, and snapshots to roll back.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero.png" width="820" alt="A note with a settings profile: each key as a row — will change, already set, key not found, and a locked secret — and an Apply button"></p>
 
@@ -82,7 +82,7 @@ The walk-through [First profile](https://github.com/johannes-kaindl/settings-ass
 
 ## Command line
 
-The plugin adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; it exists since Obsidian 1.12.2, and this plugin needs 1.15.1 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The command line exits with code 0 even when a call fails: a failure is a line that starts with `Error: ` on standard output, or `"ok": false` with `format=json`.
+The plugin adds commands to Obsidian's command line interface (switch it on in Obsidian's general settings; it exists since Obsidian 1.12.2, and this plugin needs 1.16.2 anyway). They run as `obsidian <command>`, work against the running desktop app and answer in English. In a vault that is not the default one, put `vault=<name>` **in front of** the command, otherwise the answer is `Error: Command … not found`. The command line exits with code 0 even when a call fails: a failure is a line that starts with `Error: ` on standard output, or `"ok": false` with `format=json`.
 
 **Nothing is applied or restored from the command line.** The rule of a diff before applying holds there too: writing settings stays in the app behind its dialogs. The one command that writes, `export`, only creates a new note. The chat is not available there.
 

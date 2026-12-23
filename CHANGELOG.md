@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Requires Obsidian 1.16.2 or later.
+
+### Fixed
+
+- Docs and plugin description now state the limits precisely: recognised secrets are left out, only plugin settings and hotkeys are written, the diff comes before applying, and earlier chat turns are sent along.
+
 ## [0.21.2] — 2026-12-22
 
 ### Fixed

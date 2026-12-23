@@ -4,7 +4,7 @@
 
 **Plugin-Einstellungen und Tastenkürzel über geprüfte Profile oder einen Chat mit einem LLM ändern — erkannte Geheimnisse bleiben draußen, vor dem Anwenden steht ein Diff, Schnappschüsse erlauben das Zurückholen.**
 
-[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.15.1%2B%20·%20desktop%20%26%20mobile-7c3aed)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE) [![Docs: CC BY-SA 4.0](https://img.shields.io/badge/docs-CC%20BY--SA%204.0-lightgrey.svg)](https://github.com/johannes-kaindl/settings-assistant/blob/main/LICENSE-DOCS) [![Release](https://img.shields.io/github/v/release/johannes-kaindl/settings-assistant?label=release)](https://github.com/johannes-kaindl/settings-assistant/releases) ![Platform](https://img.shields.io/badge/platform-Obsidian%201.16.2%2B%20·%20desktop%20%26%20mobile-7c3aed)
 
 <p align="center"><img src="https://raw.githubusercontent.com/johannes-kaindl/settings-assistant/main/docs/images/hero.png" width="820" alt="Eine Notiz mit einem Settings-Profil: jeder Schlüssel als Zeile — wird geändert, bereits gesetzt, Schlüssel nicht gefunden und ein gesperrtes Geheimnis — und ein Anwenden-Knopf"></p>
 
@@ -82,7 +82,7 @@ Die Anleitung [First profile](https://github.com/johannes-kaindl/settings-assist
 
 ## Kommandozeile
 
-Das Plugin meldet Befehle am Kommandozeilen-Interface von Obsidian an (in den allgemeinen Einstellungen von Obsidian einschalten; es gibt das ab Obsidian 1.12.2, dieses Plugin braucht ohnehin 1.15.1). Aufruf ist `obsidian <befehl>`, die Befehle arbeiten gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, gehört `vault=<Name>` **vor** den Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile, die mit `Error: ` beginnt, auf der Standardausgabe, mit `format=json` steht `"ok": false` in der Antwort.
+Das Plugin meldet Befehle am Kommandozeilen-Interface von Obsidian an (in den allgemeinen Einstellungen von Obsidian einschalten; es gibt das ab Obsidian 1.12.2, dieses Plugin braucht ohnehin 1.16.2). Aufruf ist `obsidian <befehl>`, die Befehle arbeiten gegen die laufende Desktop-App und antworten auf Englisch. In einem Vault, der nicht der Standard-Vault ist, gehört `vault=<Name>` **vor** den Befehl, sonst lautet die Antwort `Error: Command … not found`. Der Exit-Code der Kommandozeile ist auch bei einem Fehler 0: Ein Fehler ist eine Zeile, die mit `Error: ` beginnt, auf der Standardausgabe, mit `format=json` steht `"ok": false` in der Antwort.
 
 **Über die Kommandozeile wird nichts angewendet und nichts zurückgeholt.** Die Zusage „ein Diff vor dem Anwenden“ gilt auch dort: Einstellungen werden in der App hinter ihren Dialogen geschrieben. Der eine schreibende Befehl, `export`, legt nur eine neue Notiz an. Den Chat gibt es dort nicht.
 
