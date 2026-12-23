@@ -1,6 +1,6 @@
 # Ask the chat
 
-The settings chat lets a local model draft a profile from a question. The model sees the settings of the plugins you name, with secrets replaced by `🔒`, and answers in plain language plus, when a change is needed, one `settings-profile` block. The chat never writes anything by itself: a proposal goes through the same rows and the same confirmation dialog as a profile in a note.
+The settings chat lets your model (local by default) draft a profile from a question. The model sees the settings of the plugins you name, with secrets replaced by `🔒`, and answers in plain language plus, when a change is needed, one `settings-profile` block. The chat never writes anything by itself: a proposal goes through the same rows and the same confirmation dialog as a profile in a note.
 
 ## Before the first question
 
