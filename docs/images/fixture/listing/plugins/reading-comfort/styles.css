@@ -1,0 +1,10 @@
+body.reading-comfort-size .markdown-preview-view,
+body.reading-comfort-size .markdown-source-view.mod-cm6 .cm-scroller {
+  font-size: var(--reading-comfort-size);
+}
+body.reading-comfort-headings .markdown-preview-view :is(h1, h2, h3),
+body.reading-comfort-headings .markdown-source-view.mod-cm6 .cm-line.HyperMD-header {
+  background-color: var(--text-highlight-bg);
+  border-radius: var(--radius-s);
+  padding-inline: 0.3em;
+}

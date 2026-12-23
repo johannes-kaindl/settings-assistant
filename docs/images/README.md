@@ -37,3 +37,31 @@ npm run shots:check                               # Vertrag, Dateien, Einbettung
 ```
 
 Der Fake-Endpunkt bindet den festen Port 8765 (nicht 1234: dort hält LM Studio einen Wildcard-Bind). Nach jedem Bild werden Dialoge geschlossen und gemessen, dass keiner offen blieb; ein stehengebliebener Dialog stand sonst als Geist im Folgebild.
+
+## Store listing
+
+Aufnahmen für die Store-Bilder und den README-Clip, die `clipwerk` setzt (`plugins/settings-assistant/stueck.json`). Treiber: `scripts/listing.ts` (`npm run listing`), Ausgabe `out/listing/` (nicht im Git). Dunkles Standard-Theme, Oberfläche Englisch.
+
+**Beispieldaten** (`fixture/listing/`): die Notizen „Trip packing“ und „Reading setup“ und das **Beispiel-Plugin „Reading Comfort“** (example plugin). Es ist erfunden, arbeitet aber wirklich: Es liest beim Laden seine `data.json`, setzt Schriftgröße und markierte Überschriften und nimmt beim Entladen beides zurück. Die sichtbare Wirkung in den Bildern stammt von ihm; jede Unterschrift unter Clip oder Bild nennt es „example plugin“.
+
+**Modell:** echt, kein Stub (`qwen/qwen4-35b-a3b` in LM Studio; `SA_MODELL` wählt ein anderes). Die Frage steht fest im Treiber. Eine Antwort gilt nur, wenn sie genau Schriftgröße (17 bis 22) und `highlightHeadings: true` für das Beispiel-Plugin vorschlägt; sonst neuer Anlauf, gezählt in `out/listing/modell.json`. Ist ein anderes Sprachmodell geladen, bricht der Lauf ab.
+
+| Motiv | Muss zeigen |
+|---|---|
+| `messung` | Kein Bild: die Frage dreimal im Plugin, Sampling der Anfrage, der Schlüssel des Beispiel-Plugins steht nicht darin. |
+| `aendern` | Sequenz: Frage, Antwort mit zwei Zeilen und Knopf, Dialog, angewendet, Notiz verändert. Davor misst der Treiber, welche Fensterform Zeilen, Knopf und Dialog fasst. |
+| `ergebnis` | Chat mit zwei Zeilen und „Apply 2 changes“. |
+| `vorher`, `nachher` | Dieselbe Notiz vor und nach dem echten Anwenden, ohne Meldung. |
+| `bedienung` | Dialog „Apply settings“: zwei angehakte Zeilen, Neulade-Hinweis, gesperrte Zeile. |
+| `profil` | Profil-Notiz mit zwei Änderungen und der gesperrten Zeile. |
+| `restore` | Dialog „Restore snapshot“ nach einem Anwenden. |
+| `gesendet` | „Sent context“ mit dem zurückgehaltenen Schlüsselnamen. |
+
+Jedes Standbild außer `messung` gibt es auch als `-mobil` (Emulation 440 × 956). Die mobilen Bilder sagen nichts über ein Modell auf dem Telefon.
+
+```bash
+npm run build && npm run listing -- --setup    # Vault bauen, ohne Obsidian
+# Lauf: tools/obsidian-cdp/messlauf.sh mit RUNNER=listing und OHNE_SETUP=1
+```
+
+`shots.ts` kennt kein `--setup`. Ein Messlauf ohne `OHNE_SETUP=1`, der `npm run shots -- --setup` ruft, nimmt die README-Bilder neu auf.

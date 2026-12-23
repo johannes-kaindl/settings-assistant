@@ -12,3 +12,9 @@ data.json
 .chat-layout.mjs
 .claude/*
 !.claude/rules/
+
+# Store-Aufnahmen und Bundle ihres Treibers (npm run listing)
+.listing.mjs
+out/
+# das Beispiel-Plugin der Store-Bilder ist Quelle, kein Build
+!docs/images/fixture/listing/plugins/reading-comfort/main.js
