@@ -10,7 +10,7 @@ This walk-through takes you from a fresh install to one setting changed through 
 
 ## 1. Install and enable the plugin
 
-Follow the [manual install in the README](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.md#install), then enable **Settings Assistant** under **Settings → Community plugins**. The plugin needs Obsidian 1.15.1 or newer.
+Follow the [manual install in the README](https://github.com/johannes-kaindl/settings-assistant/blob/main/README.md#install), then enable **Settings Assistant** under **Settings → Community plugins**. The plugin needs Obsidian 1.16.2 or newer.
 
 Open **Settings → Settings Assistant**. The first row is **Help**; below it you will find the endpoint (each row with its model), **Request** and **Snapshots**. You do not need to set any of them for a profile in a note.
 

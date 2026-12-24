@@ -92,7 +92,7 @@ You pressed **Stop** or Escape. The text that had arrived stays, and the round i
 
 ## Secret storage is not available in this Obsidian version.
 
-**Cause:** the API key of an endpoint cannot be saved because Obsidian's secret storage is missing. The plugin needs Obsidian 1.15.1 or newer.
+**Cause:** the API key of an endpoint cannot be saved because Obsidian's secret storage is missing. The plugin needs Obsidian 1.16.2 or newer.
 
 **Fix:** update Obsidian.
 

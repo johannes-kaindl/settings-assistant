@@ -39,7 +39,7 @@ Matching the name alone is what comparable tools do, and it is too coarse. Measu
 
 ## Endpoint keys
 
-The API keys of this plugin's own endpoint list are not kept in `data.json`. They are stored in Obsidian's secret storage, and `data.json` holds only a reference. The plugin requires Obsidian 1.15.1 or newer. An older plaintext key is moved there at the first start and removed from the file.
+The API keys of this plugin's own endpoint list are not kept in `data.json`. They are stored in Obsidian's secret storage, and `data.json` holds only a reference. The plugin requires Obsidian 1.16.2 or newer. An older plaintext key is moved there at the first start and removed from the file.
 
 ## Where the rule stops
 

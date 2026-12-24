@@ -34,4 +34,4 @@ summary: "API keys, also those of the local endpoint list used without the LLM E
 
 ## Endpoint keys
 
-API keys, also those of the local endpoint list used without the LLM Endpoint Manager, are kept in Obsidian's secret storage. Existing plaintext keys are moved there at the first start and removed from `data.json`. The plugin requires Obsidian 1.15.1 or newer; where secret storage is missing, a plaintext key would remain until it can be migrated.
+API keys, also those of the local endpoint list used without the LLM Endpoint Manager, are kept in Obsidian's secret storage. Existing plaintext keys are moved there at the first start and removed from `data.json`. The plugin requires Obsidian 1.16.2 or newer; where secret storage is missing, a plaintext key would remain until it can be migrated.
