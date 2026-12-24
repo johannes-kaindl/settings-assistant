@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.161.0"
+      "ref": "0.164.6"
     },
     "code-kit": {
-      "ref": "0.131.0"
+      "ref": "0.140.0"
     }
   },
   "targets": [
@@ -121,7 +121,8 @@
         "unknown-overrides",
         "chat-round",
         "tool-runner",
-        "endpoint-origin"
+        "endpoint-origin",
+        "koda-handoff-source"
       ],
       "rewrite": [
         [
@@ -209,7 +210,11 @@
         "plugin-host",
         "pick-note",
         "replace-file-safely",
-        "external-settings"
+        "external-settings",
+        "safe-redirect-request",
+        "desktop-require",
+        "koda-handoff",
+        "dropdown-measure"
       ],
       "rewrite": [
         [

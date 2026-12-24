@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
@@ -6,7 +6,7 @@
 import { TFile, type Plugin } from "obsidian";
 import { cliTargetNote, registerCliActions, type CliAction, type CliCall, type CliRegistration } from "../../../kit-obsidian/cli-actions";
 import { createNote, previewNotePath } from "../../../kit-obsidian/create-note";
-import { CliActionError, cliCount, cliNumberParam, cliSealed, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
+import { CliActionError, cliChoiceParam, cliCount, cliNumberParam, cliSealed, cliStateText, type CliOutcome, type CliParamSpec } from "../../../kit/cli-contract";
 import { profileBlocksOfNote } from "../core/chat-context";
 import { cliSafeText, cliSafeValue } from "../../../kit/cli-safe";
 import { cliSafeRow, type CliRowIn } from "../core/cli-view";
@@ -55,8 +55,7 @@ async function read(ctl: SettingsAssistantController, call: CliCall): Promise<Cl
   const plugin = valueOf(call, "plugin");
   const config = valueOf(call, "config");
   if ((plugin === undefined) === (config === undefined)) throw new CliActionError("usage", "give exactly one of plugin=<id> or config=<name>", `config= is one of ${CONFIGS}.`);
-  const file = OBSIDIAN_FILES.find((f) => f === config);
-  if (config !== undefined && file === undefined) throw new CliActionError("usage", `config= is one of ${CONFIGS}`);
+  const file = cliChoiceParam(call.values, "config", OBSIDIAN_FILES);
   const r = await ctl.api.readSettings(plugin !== undefined ? { plugin } : { file: file as (typeof OBSIDIAN_FILES)[number] });
   if ("error" in r) {
     switch (r.error) {

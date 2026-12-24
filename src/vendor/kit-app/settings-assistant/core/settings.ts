@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import type { ChatInputPosition } from "../../../kit-obsidian/chat-input-settings";
@@ -81,6 +81,7 @@ function loadChatInput(raw: unknown): { input: Pick<SettingsAssistantSettings, "
  *  Migration: das frühere globale Modell `localModel` wandert einmalig in die Endpunkt-Zeilen ohne eigenes Modell. Der Altschlüssel muss
  *  aus dem Ergebnis verschwinden — `...merged` trägt ihn sonst bei jedem Start wieder mit, und die Migration füllte eine bewusst geleerte
  *  Zeile erneut auf. Gespeichert wird in `main.ts`, wenn er dastand. */
+/** Bewusst nicht `validateSettings` (code-kit): die Endpunkte, gemeinsamen Werte und Chat-Felder haben eigene Lader, die Verworfenes benennen (`dropped`). */
 export function loadSettingsChecked(raw: unknown): { settings: SettingsAssistantSettings; dropped: string[] } {
   const merged = mergeSettings(DEFAULT_SETTINGS, raw) as SettingsAssistantSettings & Record<string, unknown>;
   const { localModel: _legacyModel, ...rest } = merged;

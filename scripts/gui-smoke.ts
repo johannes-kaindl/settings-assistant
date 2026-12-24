@@ -1,5 +1,5 @@
 /**
- * GUI-Smoke — faehrt die Pruefpunkte P1-P51 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
+ * GUI-Smoke — faehrt die Pruefpunkte P1-P54 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
  *
  * Gemessen wird die SACHE: Dateiinhalt auf Platte (`sa-probe/data.json`, `hotkeys.json`, Schnappschuss-
  * Manifest), Dialogtext, Notice — nicht die Existenz eines Elements. Das Testplugin `sa-probe`
@@ -32,7 +32,7 @@
  * `npm run smoke:gui -- --launch --dataview --port <PORT>` fuehrt NUR drei eigene Punkte (D1-D3, eigener Nenner) und legt Dataview in den
  * Vault: die drei Dateien werden aus einer vorhandenen Installation unter ~/Documents/*\/.obsidian/plugins/dataview LESEND kopiert (oder
  * aus `DATAVIEW_QUELLE=<Ordner>`), JS-Abfragen und Inline-JS stehen an. D2 ist die Gegenprobe und laeuft zuerst: schlaegt sie nicht an
- * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P51.
+ * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P54.
  *
  * Der erste Lauf nach Profilanlage ist ein Aufwaermlauf und zaehlt nicht. Die regulaere Instanz auf 9222
  * wird nicht angefasst. Gemessen wird im eigenen Staging-Vault (`stagingVaultDir()`), nie im
@@ -120,13 +120,16 @@ const PUNKTE = [
   "P42 Linkschutz-Haertung (code-kit 0.68.0, dom-guard 0.88.0): rohes HTML im beobachteten Bereich des Chats verliert <form>, formaction, on*-Attribute und ping, der https-Link bleibt; Gegenprobe: dasselbe HTML ausserhalb behaelt alle Marker",
   "P43 Befehl „Save plugin settings as profile note…“: Auswahl nennt sa-probe (nie das eigene Plugin), die Notiz entsteht neben der offenen Notiz, ohne den Schluessel, die Meldung nennt den zurueckgehaltenen Pfad, und gegen denselben Stand geprueft aendert sie nichts (nur die Schluessel-Zeile bleibt „secret“)",
   "P44 Modellzeile mit Gruppen (obsidian-kit 0.89.0, Fake-Manager mit drei Endpunkten): ohne Manager keine Gruppe, mit Manager eine Gruppe je Endpunkt (der unerreichbare mit gesperrtem Hinweis), die Wahl unter dem zweiten Endpunkt bindet Endpunkt UND Modell",
-  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt die Zeile „Automatisch“ mit Warnzeichen und Text, die gespeicherte Wahl bleibt in der data.json und gilt wieder, sobald der Endpunkt zurueck ist",
+  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt der Chat den Grund mit Knopf und nimmt keine Eingabe an (strictChoice: keiner springt ein), Wahl, Gespraech und Entwurf sind wieder da, sobald der Endpunkt zurueck ist",
   "P46 Selbst-Abo: meldet der Manager eine Aenderung (Endpunkt entfernt), zeichnet die Zeile neu, ohne dass der Wirt sie neu baut oder die Ansichten aktualisiert",
   "P47 Befehle zu den Knoepfen mit Wirkung nach aussen: „Apply profile in this note…“ oeffnet den Anwenden-Dialog (ohne Profilblock nicht verfuegbar), „Save latest suggestion as profile note“ legt die Notiz an (ohne Vorschlag nicht verfuegbar)",
   "P48 Zahlenwache am echten Adapter: eine data.json mit 9007199254740993 wird nicht angeboten und bleibt byte-gleich, ein Profil-Text mit der Zahl wird abgelehnt; Gegenprobe: das von JavaScript selbst geschriebene 18446744073709552000 wird angewendet und bleibt stehen",
   "P49 Teilweises Zurueckholen (Aufbewahrung 1 je Tag): aus einem Lauf mit zwei Dateien eine zurueckholen laesst den Lauf liegen, die andere kommt danach aus demselben Lauf zurueck",
   "P50 Chat-Eingabe: der Tab zeigt „Chat input“ mit beiden Zeilen, „Input position: Top“ setzt die Eingabe ueber den Verlauf, ohne „Enter sends“ sendet Enter nicht (Gegenprobe: mit sendet es), der Befehl „Toggle thinking“ kippt die Denk-Steuerung und zurueck",
   "P51 „Apply profile in this note…“ bei fokussiertem eigenem Chat oeffnet den Dialog zur Notiz im Hauptbereich; mit fokussiertem Datei-Explorer ist der Befehl nicht verfuegbar",
+  "P52 ohne Koda zeigt der Chat keinen Knopf „In Koda weiterreden“",
+  "P53 mit Fake-Koda ist der Knopf nach der ersten Antwort sichtbar; Klick uebergibt das Gespraech ohne Profilbloecke, gesendet wird nichts",
+  "P54 nach „Neu“ verschwindet der Knopf",
 ] as const;
 type PunktName = (typeof PUNKTE)[number];
 const pn = (prefix: string): PunktName => {
@@ -1678,21 +1681,45 @@ async function p44p46(c: Ctx): Promise<void> {
     }
 
     // --- P45: verwaiste Wahl ------------------------------------------------------------------
+    // Mit `strictChoice` springt kein Endpunkt ein: das Fenster zeigt den Leerzustand mit Grund und Knopf statt Verlauf, Eingabe und Modellzeile; Gespraech und Entwurf muessen das ueberstehen.
     const vorWaise = await warte(`z.text === "z-zwei"`, 5000);
     if (vorWaise === null) unmeasured(P45, "die Wahl z-zwei war vor dem Abschalten nicht gezeigt (P44 hat sie nicht gesetzt): die Ausgangslage fehlt");
     else {
+      const LIES45 = `
+        const sicht = (el) => !!el && !el.classList.contains("okit-chat-hidden") && el.getClientRects().length > 0;
+        const leer = document.querySelector(".okit-chat-empty"), log = document.querySelector(".okit-chat-log"), i = document.querySelector(".okit-chat-input"), w = document.querySelector(".okit-model-bar-warn"), s = document.querySelector(".okit-model-bar-select");
+        return { leer: sicht(leer), grund: leer?.querySelector(".okit-chat-empty-text")?.textContent ?? "", knopf: sicht(leer?.querySelector("button.mod-cta")), eingabe: sicht(i), entwurf: i?.value ?? "", verlauf: sicht(log) ? log.textContent : "",
+          zeile: s?.selectedOptions[0]?.textContent ?? null, warn: !!w && !w.classList.contains("is-hidden") };`;
+      type Stand45 = { leer: boolean; grund: string; knopf: boolean; eingabe: boolean; entwurf: string; verlauf: string; zeile: string | null; warn: boolean };
+      const lies45 = (): Promise<Stand45> => c.cdp.evaluate<Stand45>(LIES45);
+      const FRAGE = "P45 Gespraech bleibt stehen", ENTWURF = "P45 angefangener Entwurf";
+      await c.cdp.evaluate(`const i = document.querySelector(".okit-chat-input"); i.value = ${q(FRAGE)}; i.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector(".okit-chat-send").click(); return { ok: true };`);
+      const beantwortet = await pollUntil<{ ok: boolean }>(c.cdp, `const n = document.querySelector(".okit-chat-new"); const l = document.querySelector(".okit-chat-log"); return n && !n.disabled && l && l.textContent.includes(${q(FRAGE)}) ? { ok: true } : null;`, 20_000, 250).catch(() => null);
+      await sleep(1000);
+      await c.cdp.evaluate(`const i = document.querySelector(".okit-chat-input"); i.value = ${q(ENTWURF)}; i.dispatchEvent(new Event("input", { bubbles: true })); return { ok: true };`);
+      const davor = await lies45();
+      const anfragenDavor = c.fake.bodies.length;
       const a1 = await fakeManagerAendere(c.cdp, { enabled: { zwei: false } });
       if ("fehler" in a1) throw new Vorbedingung(a1.fehler);
-      // Die Aufloesung laeuft wie bei der naechsten Sendung (verwaiste Wahl faellt auf „Automatisch“ zurueck); die Zeile selbst ruft nie resolve().
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
-      const w = await warte(`z.warn && z.wert === "" && /Automatic|Automatisch/i.test(z.text)`, 10_000);
+      await pollUntil<{ ok: boolean }>(c.cdp, `const l = document.querySelector(".okit-chat-empty"); return l && !l.classList.contains("okit-chat-hidden") ? { ok: true } : null;`, 10_000, 250).catch(() => null);
+      await sleep(1000);
+      const ab = await lies45();
       const waehrend = await gespeicherteWahl();
+      const anfragenAb = c.fake.bodies.length;
       await fakeManagerAendere(c.cdp, { enabled: { zwei: true } });
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
       const zurueck = await warte(`z.text === "z-zwei" && !z.warn`, 10_000);
-      if (w === null) record(P45, false, `nach dem Abschalten von „zwei“ zeigte die Zeile kein Warnzeichen mit „Automatisch“ (vorher gezeigt „${vorWaise.text}“, Warnzeichen ${String(vorWaise.warn)}) · data.json ${JSON.stringify(waehrend)}`);
-      else record(P45, !vorWaise.warn && /switched off|abgeschaltet/i.test(w.warnText) && /zwei/.test(w.warnText) && JSON.stringify(waehrend) === JSON.stringify({ endpointId: "zwei", model: "z-zwei" }) && zurueck !== null,
-        `vorher „${vorWaise.text}“ ohne Warnzeichen · abgeschaltet: gezeigt „${w.text}“, Warnzeichen „${w.warnText}“, data.json ${JSON.stringify(waehrend)} · wieder an: ${zurueck === null ? "Wahl NICHT zurueck" : `gezeigt „${zurueck.text}“, ohne Warnzeichen`}`);
+      await sleep(1000);
+      const danach = await lies45();
+      if (beantwortet === null) unmeasured(P45, `das Gespraech vor dem Abschalten kam nicht zustande · davor ${JSON.stringify(davor)}`);
+      else record(P45, !davor.leer && davor.verlauf.includes(FRAGE)
+          && ab.leer && /switched off|abgeschaltet/i.test(ab.grund) && ab.knopf && !ab.eingabe && anfragenAb === anfragenDavor
+          && JSON.stringify(waehrend) === JSON.stringify({ endpointId: "zwei", model: "z-zwei" })
+          && zurueck !== null && !danach.leer && danach.eingabe && danach.verlauf.includes(FRAGE) && danach.entwurf === ENTWURF,
+        `abgeschaltet ${JSON.stringify({ ...ab, verlauf: ab.verlauf.slice(0, 40) })} · Anfragen ${String(anfragenDavor)}→${String(anfragenAb)} · data.json ${JSON.stringify(waehrend)} · wieder an: Zeile ${JSON.stringify(danach.zeile)}, Verlauf da ${String(danach.verlauf.includes(FRAGE))}, Entwurf „${danach.entwurf}“`);
+      // Eigenes Gespraech wieder ablegen, die Folgepunkte beginnen leer (CORE-TEST-21).
+      await c.cdp.evaluate(`const i = document.querySelector(".okit-chat-input"); if (i) { i.value = ""; i.dispatchEvent(new Event("input", { bubbles: true })); } document.querySelector(".okit-chat-new")?.click(); return { ok: true };`);
     }
 
     // --- P46: Selbst-Abo ----------------------------------------------------------------------
@@ -2058,6 +2085,49 @@ async function p50(c: Ctx): Promise<void> {
   } finally { await setze("bottom", true); }
 }
 
+/* --------------------------- „In Koda weiterreden“ (Kit `koda-handoff`): Fake-Koda im Renderer */
+/** Fake-Koda nach dem Vertrag `pure/koda-handoff-source` (apiVersion 1): `openChat` merkt sich nur den Aufruf, gesendet wird nichts. Ein vorgefundener Slot wird gesichert. */
+const KODA_SICHERN = `const p = app.plugins.plugins; if (!("__kodaVorher" in window)) window.__kodaVorher = p["koda-agent"] ?? null;`;
+const KODA_FAKE_EIN = `${KODA_SICHERN}
+  window.__kodaAufrufe = [];
+  p["koda-agent"] = { __fakeKoda: true, manifest: { id: "koda-agent", name: "koda-agent", version: "0.0.0-fake" },
+    api: { apiVersion: 1, openChat: async (i) => { window.__kodaAufrufe.push(JSON.parse(JSON.stringify(i))); return { ok: true }; } } };
+  return { ok: true };`;
+const KODA_WEG = `${KODA_SICHERN} delete p["koda-agent"]; return { ok: true };`;
+const KODA_ZURUECK = `if ("__kodaVorher" in window) { const p = app.plugins.plugins; if (window.__kodaVorher === null) delete p["koda-agent"]; else p["koda-agent"] = window.__kodaVorher; delete window.__kodaVorher; } delete window.__kodaAufrufe; return { ok: true };`;
+const KODA_KNOPF = `(() => { const alle = [...document.querySelectorAll(".okit-koda-handoff")]; return { da: alle.length, sichtbar: alle.filter((b) => b.getBoundingClientRect().width > 0).length }; })()`;
+interface KodaKnopf { da: number; sichtbar: number }
+interface KodaAufruf { from: string; text: string; paths?: string[] }
+const KODA_KLICK = `[...document.querySelectorAll(".okit-koda-handoff")].find((b) => b.getBoundingClientRect().width > 0)?.click(); await new Promise((r) => setTimeout(r, 800)); return window.__kodaAufrufe ?? [];`;
+
+async function p52p54(c: Ctx): Promise<void> {
+  const FRAGE = "Please set sa-probe maxRounds to 33";
+  try {
+    await c.cdp.evaluate(KODA_WEG);
+    await chatRunde(c, FRAGE);
+    const ohne = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    record(pn("P52"), ohne.da === 1 && ohne.sichtbar === 0, `Knoepfe im DOM ${ohne.da}, sichtbar ${ohne.sichtbar}`);
+
+    await c.cdp.evaluate(KODA_FAKE_EIN);
+    await chatRunde(c, FRAGE);
+    const mit = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    const davor = c.fake.bodies.length;
+    const aufrufe = await c.cdp.evaluate<KodaAufruf[]>(KODA_KLICK);
+    const a = aufrufe[0];
+    const text = a?.text ?? "";
+    const ohneProfil = !text.includes("settings-profile") && !text.includes(CHAT_PROFILE.notes[`plugins.${PROBE_ID}.maxRounds`]!);
+    record(pn("P53"), mit.sichtbar === 1 && aufrufe.length === 1 && a?.from === "Settings Assistant" && text.includes(FRAGE) && text.includes("Sure, lowering the round limit.")
+      && ohneProfil && a.paths?.length === 0 && c.fake.bodies.length === davor,
+      `sichtbar ${mit.sichtbar}, ${aufrufe.length} Aufruf(e), von „${a?.from ?? ""}“, ohne Profilblock ${ohneProfil}, paths ${JSON.stringify(a?.paths)}, neue Anfragen ${c.fake.bodies.length - davor}, Text „${text.slice(0, 160)}“`);
+
+    await neuBeginnen(c);
+    const nachNeu = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    record(pn("P54"), mit.sichtbar === 1 && nachNeu.sichtbar === 0, `vorher sichtbar ${mit.sichtbar}, danach ${nachNeu.sichtbar}`);
+  } finally {
+    await c.cdp.evaluate(KODA_ZURUECK).catch(() => null);
+  }
+}
+
 async function p51(c: Ctx): Promise<void> {
   const apply = `${PLUGIN_ID}:apply-profile`;
   await resetProbe(c.cdp);
@@ -2363,7 +2433,7 @@ async function main(): Promise<void> {
         [pn("P1"), p1], [pn("P2"), p2], [pn("P13"), p13], [pn("P7"), p7], [pn("P14"), p14],
         [pn("P3"), p3], [pn("P4"), p4], [pn("P5"), p5], [pn("P11"), p11], [pn("P6"), p6],
         [pn("P9"), p9], [pn("P10"), p10], [pn("P8"), p8p12], [pn("P15"), p15], [pn("P16"), p16], [pn("P17"), p17], [pn("P18"), p18], [pn("P19"), p19], [pn("P20"), p20], [pn("P21"), p21], [pn("P22"), p22], [pn("P23"), p23], [pn("P25"), p25], [pn("P26"), p26],
-        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51],
+        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51], [pn("P52"), p52p54],
       ];
       // `--nur P41`: nur dieser Punkt (Mutationsprobe, Wiederholung); die übrigen zählen dann als „nichts gemessen“, die Bilanz ist keine Vollbilanz.
       const nur = args.value("nur");
