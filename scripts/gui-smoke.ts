@@ -1690,10 +1690,12 @@ async function p44p46(c: Ctx): Promise<void> {
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
       const w = await warte(`z.warn && z.wert !== "" && /switched off|abgeschaltet/i.test(z.text)`, 10_000);
       const waehrend = await gespeicherteWahl();
+      // Ohne den Ist-Stand der Zeile und der Verbindung ist ein rotes P45 nicht zuzuordnen.
+      const ist = await c.cdp.evaluate(`const p = ${PLG}; const s = document.querySelector(".okit-model-bar-select"); const w = document.querySelector(".okit-model-bar-warn"); return { wert: s?.value, text: s?.selectedOptions[0]?.textContent, optionen: s ? [...s.options].map((o) => o.textContent) : [], warn: !!w && !w.classList.contains("is-hidden"), source: p.llm.source(), aktiv: p.llm.activeEndpointId?.() ?? null };`);
       await fakeManagerAendere(c.cdp, { enabled: { zwei: true } });
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
       const zurueck = await warte(`z.text === "z-zwei" && !z.warn`, 10_000);
-      if (w === null) record(P45, false, `nach dem Abschalten von „zwei“ zeigte die Zeile nicht den Grund mit Warnzeichen (vorher gezeigt „${vorWaise.text}“, Warnzeichen ${String(vorWaise.warn)}) · data.json ${JSON.stringify(waehrend)}`);
+      if (w === null) record(P45, false, `nach dem Abschalten von „zwei“ zeigte die Zeile nicht den Grund mit Warnzeichen (vorher gezeigt „${vorWaise.text}“, Warnzeichen ${String(vorWaise.warn)}) · data.json ${JSON.stringify(waehrend)} · IST ${JSON.stringify(ist)}`);
       else record(P45, !vorWaise.warn && /switched off|abgeschaltet/i.test(w.warnText) && /zwei/.test(w.warnText) && JSON.stringify(waehrend) === JSON.stringify({ endpointId: "zwei", model: "z-zwei" }) && zurueck !== null,
         `vorher „${vorWaise.text}“ ohne Warnzeichen · abgeschaltet: gezeigt „${w.text}“, Warnzeichen „${w.warnText}“, data.json ${JSON.stringify(waehrend)} · wieder an: ${zurueck === null ? "Wahl NICHT zurueck" : `gezeigt „${zurueck.text}“, ohne Warnzeichen`}`);
     }
