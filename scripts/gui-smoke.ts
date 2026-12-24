@@ -53,6 +53,7 @@ import { neutralizeModelMarkdown } from "../src/vendor/kit/safe-markdown";
 import { Vorbedingung, createBilanz, parseArgs, runDriver } from "../../../tools/obsidian-cdp/bilanz.js";
 import { zweitinstanzStartargumente } from "../../../tools/obsidian-cdp/instanz.js";
 import { startLlmStub, type StubAnfrage } from "../../../tools/obsidian-cdp/llm-stub.js";
+import { entferneFakeKoda, installFakeKoda, klickeKodaKnopf, leseKodaKnopf, versteckeKoda } from "../../../tools/obsidian-cdp/fake-koda.js";
 import { buildVault, requireEigenerBuild, stagingVaultDir } from "../../../tools/obsidian-cdp/vault.js";
 import { lebendeImProfil, raeumeZweitinstanzHome, starteZweitinstanzMitHome, type ZweitinstanzMitHome } from "../../../tools/obsidian-cdp/zweitinstanz.js";
 
@@ -2085,34 +2086,19 @@ async function p50(c: Ctx): Promise<void> {
   } finally { await setze("bottom", true); }
 }
 
-/* --------------------------- „In Koda weiterreden“ (Kit `koda-handoff`): Fake-Koda im Renderer */
-/** Fake-Koda nach dem Vertrag `pure/koda-handoff-source` (apiVersion 1): `openChat` merkt sich nur den Aufruf, gesendet wird nichts. Ein vorgefundener Slot wird gesichert. */
-const KODA_SICHERN = `const p = app.plugins.plugins; if (!("__kodaVorher" in window)) window.__kodaVorher = p["koda-agent"] ?? null;`;
-const KODA_FAKE_EIN = `${KODA_SICHERN}
-  window.__kodaAufrufe = [];
-  p["koda-agent"] = { __fakeKoda: true, manifest: { id: "koda-agent", name: "koda-agent", version: "0.0.0-fake" },
-    api: { apiVersion: 1, openChat: async (i) => { window.__kodaAufrufe.push(JSON.parse(JSON.stringify(i))); return { ok: true }; } } };
-  return { ok: true };`;
-const KODA_WEG = `${KODA_SICHERN} delete p["koda-agent"]; return { ok: true };`;
-const KODA_ZURUECK = `if ("__kodaVorher" in window) { const p = app.plugins.plugins; if (window.__kodaVorher === null) delete p["koda-agent"]; else p["koda-agent"] = window.__kodaVorher; delete window.__kodaVorher; } delete window.__kodaAufrufe; return { ok: true };`;
-const KODA_KNOPF = `(() => { const alle = [...document.querySelectorAll(".okit-koda-handoff")]; return { da: alle.length, sichtbar: alle.filter((b) => b.getBoundingClientRect().width > 0).length }; })()`;
-interface KodaKnopf { da: number; sichtbar: number }
-interface KodaAufruf { from: string; text: string; paths?: string[] }
-const KODA_KLICK = `[...document.querySelectorAll(".okit-koda-handoff")].find((b) => b.getBoundingClientRect().width > 0)?.click(); await new Promise((r) => setTimeout(r, 800)); return window.__kodaAufrufe ?? [];`;
-
 async function p52p54(c: Ctx): Promise<void> {
   const FRAGE = "Please set sa-probe maxRounds to 33";
   try {
-    await c.cdp.evaluate(KODA_WEG);
+    await versteckeKoda(c.cdp);
     await chatRunde(c, FRAGE);
-    const ohne = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    const ohne = await leseKodaKnopf(c.cdp);
     record(pn("P52"), ohne.da === 1 && ohne.sichtbar === 0, `Knoepfe im DOM ${ohne.da}, sichtbar ${ohne.sichtbar}`);
 
-    await c.cdp.evaluate(KODA_FAKE_EIN);
+    await installFakeKoda(c.cdp);
     await chatRunde(c, FRAGE);
-    const mit = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    const mit = await leseKodaKnopf(c.cdp);
     const davor = c.fake.bodies.length;
-    const aufrufe = await c.cdp.evaluate<KodaAufruf[]>(KODA_KLICK);
+    const aufrufe = await klickeKodaKnopf(c.cdp);
     const a = aufrufe[0];
     const text = a?.text ?? "";
     const ohneProfil = !text.includes("settings-profile") && !text.includes(CHAT_PROFILE.notes[`plugins.${PROBE_ID}.maxRounds`]!);
@@ -2121,10 +2107,10 @@ async function p52p54(c: Ctx): Promise<void> {
       `sichtbar ${mit.sichtbar}, ${aufrufe.length} Aufruf(e), von „${a?.from ?? ""}“, ohne Profilblock ${ohneProfil}, paths ${JSON.stringify(a?.paths)}, neue Anfragen ${c.fake.bodies.length - davor}, Text „${text.slice(0, 160)}“`);
 
     await neuBeginnen(c);
-    const nachNeu = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    const nachNeu = await leseKodaKnopf(c.cdp);
     record(pn("P54"), mit.sichtbar === 1 && nachNeu.sichtbar === 0, `vorher sichtbar ${mit.sichtbar}, danach ${nachNeu.sichtbar}`);
   } finally {
-    await c.cdp.evaluate(KODA_ZURUECK).catch(() => null);
+    await entferneFakeKoda(c.cdp).catch(() => null);
   }
 }
 
