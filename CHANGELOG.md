@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- "Continue in Koda" button in the chat to take the conversation over to Koda Agent (nothing is sent automatically).
+
+### Changed
+
+- If the endpoint you chose in LLM Endpoint Manager is switched off, the chat says so and offers the settings instead of using another endpoint.
+
 ## [0.21.4] — 2026-12-23
 
 ### Fixed
