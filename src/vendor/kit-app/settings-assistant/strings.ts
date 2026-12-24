@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte von Settings Assistant (UI-STANDARD §10): EN kanonisch, DE vollständig. */
 export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "plugin.name": "Settings Assistant",
@@ -92,6 +92,8 @@ export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "chat.title": "Settings chat",
   "chat.modelLabel": "Chat",
   "chat.placeholder": "Ask about your settings…",
+  "chat.handoff.you": "You",
+  "chat.handoff.assistant": "Assistant",
   "chat.chips": "Plugins in this question",
   "chat.remove": "Remove {0}",
   "chat.addPlugin": "Add a plugin…",
@@ -228,6 +230,8 @@ export const SETTINGS_ASSISTANT_STRINGS_DE: Record<string, string> = {
   "chat.title": "Einstellungs-Chat",
   "chat.modelLabel": "Chat",
   "chat.placeholder": "Frag nach deinen Einstellungen…",
+  "chat.handoff.you": "Du",
+  "chat.handoff.assistant": "Assistent",
   "chat.chips": "Plugins in dieser Frage",
   "chat.remove": "{0} entfernen",
   "chat.addPlugin": "Plugin hinzufügen…",

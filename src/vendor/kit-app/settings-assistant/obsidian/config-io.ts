@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/obsidian/config-io.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { vaultDirname } from "../../../kit/vault-path";
 import type { App } from "obsidian";
 import { installedPlugins, isPluginInstalled } from "../../../kit-obsidian/plugin-host";

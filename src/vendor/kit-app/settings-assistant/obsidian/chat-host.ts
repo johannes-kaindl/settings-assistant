@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Wirt des Chat-Fensters (obsidian-kit `buildChatWindow`, UI-STANDARD § 8 Baustein 12) und der Modellzeile (`buildModelBar`, Baustein 15).
 // Hier steht nur, was dieses Plugin selbst sagt: Kontext und Prompt (`prepareAsk`), Chips der Plugin-Auswahl, Vorschlagsblöcke und „Sent context“ unter
 // der Antwort. Den Linkschutz trägt der `domGuard` des Kit-Fensters. Verlauf, Eingabe, Abbruch, Fehlerzeile und Kopieren trägt das Kit.
@@ -10,6 +10,8 @@ import { buildModelBar, type ModelBar } from "../../../kit-obsidian/model-bar";
 import type { ChatArchive } from "../../../kit/chat-archive-store";
 import type { LlmConnection } from "../../../kit-obsidian/llm-connection";
 import type { ThinkingControlOptions } from "../../../kit-obsidian/thinking-control";
+import { buildKodaHandoffButton, type KodaHandoffButton } from "../../../kit-obsidian/koda-handoff";
+import { formatHandoffTranscript, type HandoffMessage } from "../../../kit/koda-handoff-source";
 import type { PluginInfo } from "../core/chat-context";
 import { prepareAsk } from "../core/chat-ask";
 import { stripProfileBlocks } from "../core/profile-fence";
@@ -37,6 +39,8 @@ export interface ChatHostDeps extends ChatAnswerDeps {
   describeEndpoint(): { endpoint: string; model: string } | Promise<{ endpoint: string; model: string }>;
   /** Löst die Chat-Quelle auf; `true`, wenn ein Endpunkt bereitsteht. */
   resolveEndpoint(): Promise<boolean>;
+  /** Grund, warum der gewählte Endpunkt nicht liefert (`strictChoice`); ohne Grund `undefined`. */
+  endpointReason?(): string | undefined;
   openOwnSettings(): void;
   /** Rendert Markdown in `el` (Obsidian `MarkdownRenderer`); kein innerHTML. */
   renderMarkdown(el: HTMLElement, markdown: string): Promise<void>;
@@ -51,6 +55,7 @@ export class SettingsChatHost extends ItemView {
   private endpointOk = false;
   private win: ChatWindow | null = null;
   private bar: ModelBar | null = null;
+  private handoff: KodaHandoffButton | null = null;
   private chipsEl: HTMLElement | null = null;
   /** Der Knopf „Plugins (n)“ in der Knopfreihe des Composers (neben Neu und Verlauf): bei offener Tastatur am Handy steht er für die Chip-Zeile, ein Tipp klappt sie auf. */
   private chipsToggle: HTMLButtonElement | null = null;
@@ -103,8 +108,8 @@ export class SettingsChatHost extends ItemView {
    *  Bereiche unter den Antworten neu; sonst bleibt „gespeichert“ an einem Vorschlagsblock nicht erhalten); sonst genügt die Modellzeile.
    *  `models`: auch die Modell-Liste neu laden (der Endpunkt oder die Liste der Endpunkte hat sich geändert). */
   async reload(opts: { models?: boolean } = {}): Promise<void> {
-    const before = this.endpointOk;
-    if ((await this.resolve()) !== before) { this.win?.refresh(); return; }
+    const before = this.endpointOk, grund = this.deps.endpointReason?.();
+    if ((await this.resolve()) !== before || this.deps.endpointReason?.() !== grund) { this.win?.refresh(); return; }
     this.bar?.update();
     if (opts.models === true) void this.bar?.refresh();
   }
@@ -131,7 +136,8 @@ export class SettingsChatHost extends ItemView {
       empty: {
         when: () => !this.endpointOk,
         title: t("chat.title"),
-        text: t("chat.empty.text"),
+        // Getter: der Grund ändert sich, während das Fenster offen ist (`refresh()` liest neu).
+        get text() { return d.endpointReason?.() ?? t("chat.empty.text"); },
         cta: { label: t("chat.empty.cta"), onClick: () => { d.openOwnSettings(); } },
       },
       initial: d.state.history,
@@ -140,9 +146,10 @@ export class SettingsChatHost extends ItemView {
         d.state.history = h;
         // Die Chips folgen der Liste der installierten Plugins.
         this.drawChips();
+        this.handoff?.update();
       },
       // Die Zeile sperrt sich während eines Laufs und gibt sich danach frei.
-      onRunChange: () => { this.bar?.update(); },
+      onRunChange: () => { this.bar?.update(); this.handoff?.update(); },
       ...(d.domGuard === undefined ? {} : { domGuard: d.domGuard }),
     });
   }
@@ -186,11 +193,22 @@ export class SettingsChatHost extends ItemView {
       disabled: () => this.win?.running() ?? false,
     });
     this.bar = bar;
+    // `paths: []`: der Prompt entsteht allein aus der Plugin-Liste und den Einstellungsdateien (`buildContext`), nie aus Notizen.
+    this.handoff = buildKodaHandoffButton(el, { app: d.app, lang: getLang() === "de" ? "de" : "en", from: "Settings Assistant", text: () => this.handoffText(), paths: () => [] });
     return () => {
+      this.handoff = null;
       bar.destroy();
       if (this.bar === bar) this.bar = null;
       this.dropToggle();
     };
+  }
+
+  /** Nur der Gesprächstext, wie das Fenster ihn zeigt: Fragen und fertige Antworten ohne Vorschlagsblöcke, nie der gesendete Kontext. */
+  private handoffText(): string {
+    const messages = this.deps.state.history.entries.flatMap((e): HandoffMessage[] =>
+      e.kind === "user" ? [{ role: "user" as const, content: e.text }]
+        : e.kind === "assistant" && e.state === "done" ? [{ role: "assistant" as const, content: stripProfileBlocks(e.text) }] : []);
+    return formatHandoffTranscript(messages, { user: t("chat.handoff.you"), assistant: t("chat.handoff.assistant") });
   }
 
   /** Der Knopf „Plugins (n)“ steht in der Knopfreihe des Kit-Fensters (`.okit-chat-buttons-start`, die Zeile mit Neu und Verlauf hat in der Mitte Platz), nicht in einer eigenen Zeile: ob er sichtbar ist, entscheidet die CSS

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -10,6 +10,7 @@ import { clampChatKeep } from "../../../kit-obsidian/chat-archive-settings";
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import { onLevelFor, thinkingFor, withThinkingLevel, type RequestSettings, type ThinkingLevel } from "../../../kit/sampling-profiles";
 import { createLlmConnection, type LlmConnection } from "../../../kit-obsidian/llm-connection";
+import { managerErrorText, resolveLlmConnectionStrings } from "../../../kit-obsidian/llm-connection-strings";
 import { onEndpointManagerChanged } from "../../../kit-obsidian/endpoint-source";
 import { createNote } from "../../../kit-obsidian/create-note";
 import { loadSettings, loadSettingsChecked, type SettingsAssistantSettings } from "../core/settings";
@@ -31,6 +32,7 @@ import { latestSuggestion, profileAt } from "../core/chat-context";
 import { profileNoteName, redactedProfileNote } from "../core/profile-note";
 import type { SettingsProfile } from "../core/types";
 import { errorMessage } from "../../../kit/error-message";
+import { addOpenSidebarCommand } from "../../../kit-obsidian/sidebar-view";
 
 /** `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein. */
 function normalizeChatSettings(settings: SettingsAssistantSettings): void {
@@ -93,6 +95,8 @@ export class SettingsAssistantController {
       pluginId: this.manifest.id,
       caller: "settings-assistant",
       capability: "chat",
+      // Zusage: Text geht nur an den gewählten Endpunkt. Fällt er aus (abgeschaltet, gelöscht, ohne Schlüssel), springt keiner ein (`strictChoice`).
+      strictChoice: true,
       // Die Antwort ist ein schema-validiertes Profil, kein freier Agent-Loop.
       mode: CHAT_MODE,
       // „Am Limit ohne Text“ bleibt ein Fehler (nicht ein leerer Antwortblock).
@@ -153,6 +157,7 @@ export class SettingsAssistantController {
       readSettings: (id) => readConfig(this.app, targetPath({ kind: "plugin", id }, this.app.vault.configDir)),
       describeEndpoint: () => this.describeEndpoint(),
       resolveEndpoint: async () => (await this.resolveEndpoint()) !== null,
+      endpointReason: () => this.endpointReason,
       openOwnSettings: () => { openPluginSettings(this.app, this.manifest.id); },
       openPluginSettings: (id) => { openPluginSettings(this.app, id); },
       renderMarkdown: (el, md) => MarkdownRenderer.render(this.app, md, el, "", this.markdownHost),
@@ -202,7 +207,7 @@ export class SettingsAssistantController {
         return true;
       },
     });
-    this.plugin.addCommand({ id: "open-chat", name: t("cmd.chat"), callback: () => { void this.openChat(); } });
+    addOpenSidebarCommand(this.plugin, { id: "open-chat", lang: getLang(), open: () => { void this.openChat(); } });
     this.plugin.addCommand({
       id: "export-plugin-state",
       name: t("cmd.exportState"),
@@ -316,9 +321,14 @@ export class SettingsAssistantController {
     }
   }
 
+  private endpointReason: string | undefined;
+
   /** Löst die Chat-Quelle auf (Manager, sonst lokale Liste); die Verbindung merkt die lokale Auflösung bis `invalidate()`. */
   async resolveEndpoint(): Promise<EndpointConfig | null> {
-    return (await this.llm.resolve()).config ?? null;
+    const r = await this.llm.resolve();
+    this.endpointReason = r.kind === "manager" && r.config === null && r.reason !== undefined && r.reason !== "no-endpoint"
+      ? managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.reason) : undefined;
+    return r.config ?? null;
   }
 
   /** Anzeige für „Sent context“: Endpunkt-URL und das Modell, wie es gesendet wird (nie Schlüssel). */

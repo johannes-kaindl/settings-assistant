@@ -1,6 +1,8 @@
-// vendored from obsidian-kit@0.161.0, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/styles.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+import { DROPDOWN_MEASURE_CSS } from "../../kit-obsidian/dropdown-measure";
+import { KODA_HANDOFF_CSS } from "../../kit-obsidian/koda-handoff";
 /** Eigene Regeln von Settings Assistant (Präfix `sa-`, nur Theme-Variablen, UI-STANDARD §3). Das Plugin schreibt den Text in seine `styles.css`, vor die Kit-Bausteine. Reines Literal. */
-export const SETTINGS_ASSISTANT_CSS = `
+export const SETTINGS_ASSISTANT_CSS = DROPDOWN_MEASURE_CSS + KODA_HANDOFF_CSS + `
 /* Nur Theme-CSS-Variablen (UI-STANDARD). Praefix sa-. Kein !important. */
 
 .sa-group { margin-bottom: var(--size-4-3); }
