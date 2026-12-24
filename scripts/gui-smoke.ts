@@ -120,7 +120,7 @@ const PUNKTE = [
   "P42 Linkschutz-Haertung (code-kit 0.68.0, dom-guard 0.88.0): rohes HTML im beobachteten Bereich des Chats verliert <form>, formaction, on*-Attribute und ping, der https-Link bleibt; Gegenprobe: dasselbe HTML ausserhalb behaelt alle Marker",
   "P43 Befehl „Save plugin settings as profile note…“: Auswahl nennt sa-probe (nie das eigene Plugin), die Notiz entsteht neben der offenen Notiz, ohne den Schluessel, die Meldung nennt den zurueckgehaltenen Pfad, und gegen denselben Stand geprueft aendert sie nichts (nur die Schluessel-Zeile bleibt „secret“)",
   "P44 Modellzeile mit Gruppen (obsidian-kit 0.89.0, Fake-Manager mit drei Endpunkten): ohne Manager keine Gruppe, mit Manager eine Gruppe je Endpunkt (der unerreichbare mit gesperrtem Hinweis), die Wahl unter dem zweiten Endpunkt bindet Endpunkt UND Modell",
-  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt die Zeile „Automatisch“ mit Warnzeichen und Text, die gespeicherte Wahl bleibt in der data.json und gilt wieder, sobald der Endpunkt zurueck ist",
+  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt die Zeile den Grund mit Warnzeichen (strictChoice: keiner springt ein), die gespeicherte Wahl bleibt in der data.json und gilt wieder, sobald der Endpunkt zurueck ist",
   "P46 Selbst-Abo: meldet der Manager eine Aenderung (Endpunkt entfernt), zeichnet die Zeile neu, ohne dass der Wirt sie neu baut oder die Ansichten aktualisiert",
   "P47 Befehle zu den Knoepfen mit Wirkung nach aussen: „Apply profile in this note…“ oeffnet den Anwenden-Dialog (ohne Profilblock nicht verfuegbar), „Save latest suggestion as profile note“ legt die Notiz an (ohne Vorschlag nicht verfuegbar)",
   "P48 Zahlenwache am echten Adapter: eine data.json mit 9007199254740993 wird nicht angeboten und bleibt byte-gleich, ein Profil-Text mit der Zahl wird abgelehnt; Gegenprobe: das von JavaScript selbst geschriebene 18446744073709552000 wird angewendet und bleibt stehen",
@@ -1688,12 +1688,12 @@ async function p44p46(c: Ctx): Promise<void> {
       if ("fehler" in a1) throw new Vorbedingung(a1.fehler);
       // Die Aufloesung laeuft wie bei der naechsten Sendung (verwaiste Wahl faellt auf „Automatisch“ zurueck); die Zeile selbst ruft nie resolve().
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
-      const w = await warte(`z.warn && z.wert === "" && /Automatic|Automatisch/i.test(z.text)`, 10_000);
+      const w = await warte(`z.warn && z.wert !== "" && /switched off|abgeschaltet/i.test(z.text)`, 10_000);
       const waehrend = await gespeicherteWahl();
       await fakeManagerAendere(c.cdp, { enabled: { zwei: true } });
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
       const zurueck = await warte(`z.text === "z-zwei" && !z.warn`, 10_000);
-      if (w === null) record(P45, false, `nach dem Abschalten von „zwei“ zeigte die Zeile kein Warnzeichen mit „Automatisch“ (vorher gezeigt „${vorWaise.text}“, Warnzeichen ${String(vorWaise.warn)}) · data.json ${JSON.stringify(waehrend)}`);
+      if (w === null) record(P45, false, `nach dem Abschalten von „zwei“ zeigte die Zeile nicht den Grund mit Warnzeichen (vorher gezeigt „${vorWaise.text}“, Warnzeichen ${String(vorWaise.warn)}) · data.json ${JSON.stringify(waehrend)}`);
       else record(P45, !vorWaise.warn && /switched off|abgeschaltet/i.test(w.warnText) && /zwei/.test(w.warnText) && JSON.stringify(waehrend) === JSON.stringify({ endpointId: "zwei", model: "z-zwei" }) && zurueck !== null,
         `vorher „${vorWaise.text}“ ohne Warnzeichen · abgeschaltet: gezeigt „${w.text}“, Warnzeichen „${w.warnText}“, data.json ${JSON.stringify(waehrend)} · wieder an: ${zurueck === null ? "Wahl NICHT zurueck" : `gezeigt „${zurueck.text}“, ohne Warnzeichen`}`);
     }
