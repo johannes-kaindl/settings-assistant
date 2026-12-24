@@ -1,5 +1,5 @@
 /**
- * GUI-Smoke — faehrt die Pruefpunkte P1-P51 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
+ * GUI-Smoke — faehrt die Pruefpunkte P1-P54 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
  *
  * Gemessen wird die SACHE: Dateiinhalt auf Platte (`sa-probe/data.json`, `hotkeys.json`, Schnappschuss-
  * Manifest), Dialogtext, Notice — nicht die Existenz eines Elements. Das Testplugin `sa-probe`
@@ -32,7 +32,7 @@
  * `npm run smoke:gui -- --launch --dataview --port <PORT>` fuehrt NUR drei eigene Punkte (D1-D3, eigener Nenner) und legt Dataview in den
  * Vault: die drei Dateien werden aus einer vorhandenen Installation unter ~/Documents/*\/.obsidian/plugins/dataview LESEND kopiert (oder
  * aus `DATAVIEW_QUELLE=<Ordner>`), JS-Abfragen und Inline-JS stehen an. D2 ist die Gegenprobe und laeuft zuerst: schlaegt sie nicht an
- * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P51.
+ * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P54.
  *
  * Der erste Lauf nach Profilanlage ist ein Aufwaermlauf und zaehlt nicht. Die regulaere Instanz auf 9222
  * wird nicht angefasst. Gemessen wird im eigenen Staging-Vault (`stagingVaultDir()`), nie im
@@ -127,6 +127,9 @@ const PUNKTE = [
   "P49 Teilweises Zurueckholen (Aufbewahrung 1 je Tag): aus einem Lauf mit zwei Dateien eine zurueckholen laesst den Lauf liegen, die andere kommt danach aus demselben Lauf zurueck",
   "P50 Chat-Eingabe: der Tab zeigt „Chat input“ mit beiden Zeilen, „Input position: Top“ setzt die Eingabe ueber den Verlauf, ohne „Enter sends“ sendet Enter nicht (Gegenprobe: mit sendet es), der Befehl „Toggle thinking“ kippt die Denk-Steuerung und zurueck",
   "P51 „Apply profile in this note…“ bei fokussiertem eigenem Chat oeffnet den Dialog zur Notiz im Hauptbereich; mit fokussiertem Datei-Explorer ist der Befehl nicht verfuegbar",
+  "P52 ohne Koda zeigt der Chat keinen Knopf „In Koda weiterreden“",
+  "P53 mit Fake-Koda ist der Knopf nach der ersten Antwort sichtbar; Klick uebergibt das Gespraech ohne Profilbloecke, gesendet wird nichts",
+  "P54 nach „Neu“ verschwindet der Knopf",
 ] as const;
 type PunktName = (typeof PUNKTE)[number];
 const pn = (prefix: string): PunktName => {
@@ -2058,6 +2061,49 @@ async function p50(c: Ctx): Promise<void> {
   } finally { await setze("bottom", true); }
 }
 
+/* --------------------------- „In Koda weiterreden“ (Kit `koda-handoff`): Fake-Koda im Renderer */
+/** Fake-Koda nach dem Vertrag `pure/koda-handoff-source` (apiVersion 1): `openChat` merkt sich nur den Aufruf, gesendet wird nichts. Ein vorgefundener Slot wird gesichert. */
+const KODA_SICHERN = `const p = app.plugins.plugins; if (!("__kodaVorher" in window)) window.__kodaVorher = p["koda-agent"] ?? null;`;
+const KODA_FAKE_EIN = `${KODA_SICHERN}
+  window.__kodaAufrufe = [];
+  p["koda-agent"] = { __fakeKoda: true, manifest: { id: "koda-agent", name: "koda-agent", version: "0.0.0-fake" },
+    api: { apiVersion: 1, openChat: async (i) => { window.__kodaAufrufe.push(JSON.parse(JSON.stringify(i))); return { ok: true }; } } };
+  return { ok: true };`;
+const KODA_WEG = `${KODA_SICHERN} delete p["koda-agent"]; return { ok: true };`;
+const KODA_ZURUECK = `if ("__kodaVorher" in window) { const p = app.plugins.plugins; if (window.__kodaVorher === null) delete p["koda-agent"]; else p["koda-agent"] = window.__kodaVorher; delete window.__kodaVorher; } delete window.__kodaAufrufe; return { ok: true };`;
+const KODA_KNOPF = `(() => { const alle = [...document.querySelectorAll(".okit-koda-handoff")]; return { da: alle.length, sichtbar: alle.filter((b) => b.getBoundingClientRect().width > 0).length }; })()`;
+interface KodaKnopf { da: number; sichtbar: number }
+interface KodaAufruf { from: string; text: string; paths?: string[] }
+const KODA_KLICK = `[...document.querySelectorAll(".okit-koda-handoff")].find((b) => b.getBoundingClientRect().width > 0)?.click(); await new Promise((r) => setTimeout(r, 800)); return window.__kodaAufrufe ?? [];`;
+
+async function p52p54(c: Ctx): Promise<void> {
+  const FRAGE = "Please set sa-probe maxRounds to 33";
+  try {
+    await c.cdp.evaluate(KODA_WEG);
+    await chatRunde(c, FRAGE);
+    const ohne = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    record(pn("P52"), ohne.da === 1 && ohne.sichtbar === 0, `Knoepfe im DOM ${ohne.da}, sichtbar ${ohne.sichtbar}`);
+
+    await c.cdp.evaluate(KODA_FAKE_EIN);
+    await chatRunde(c, FRAGE);
+    const mit = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    const davor = c.fake.bodies.length;
+    const aufrufe = await c.cdp.evaluate<KodaAufruf[]>(KODA_KLICK);
+    const a = aufrufe[0];
+    const text = a?.text ?? "";
+    const ohneProfil = !text.includes("settings-profile") && !text.includes(CHAT_PROFILE.notes[`plugins.${PROBE_ID}.maxRounds`]!);
+    record(pn("P53"), mit.sichtbar === 1 && aufrufe.length === 1 && a?.from === "Settings Assistant" && text.includes(FRAGE) && text.includes("Sure, lowering the round limit.")
+      && ohneProfil && a.paths?.length === 0 && c.fake.bodies.length === davor,
+      `sichtbar ${mit.sichtbar}, ${aufrufe.length} Aufruf(e), von „${a?.from ?? ""}“, ohne Profilblock ${ohneProfil}, paths ${JSON.stringify(a?.paths)}, neue Anfragen ${c.fake.bodies.length - davor}, Text „${text.slice(0, 160)}“`);
+
+    await neuBeginnen(c);
+    const nachNeu = await c.cdp.evaluate<KodaKnopf>(`return ${KODA_KNOPF};`);
+    record(pn("P54"), mit.sichtbar === 1 && nachNeu.sichtbar === 0, `vorher sichtbar ${mit.sichtbar}, danach ${nachNeu.sichtbar}`);
+  } finally {
+    await c.cdp.evaluate(KODA_ZURUECK).catch(() => null);
+  }
+}
+
 async function p51(c: Ctx): Promise<void> {
   const apply = `${PLUGIN_ID}:apply-profile`;
   await resetProbe(c.cdp);
@@ -2363,7 +2409,7 @@ async function main(): Promise<void> {
         [pn("P1"), p1], [pn("P2"), p2], [pn("P13"), p13], [pn("P7"), p7], [pn("P14"), p14],
         [pn("P3"), p3], [pn("P4"), p4], [pn("P5"), p5], [pn("P11"), p11], [pn("P6"), p6],
         [pn("P9"), p9], [pn("P10"), p10], [pn("P8"), p8p12], [pn("P15"), p15], [pn("P16"), p16], [pn("P17"), p17], [pn("P18"), p18], [pn("P19"), p19], [pn("P20"), p20], [pn("P21"), p21], [pn("P22"), p22], [pn("P23"), p23], [pn("P25"), p25], [pn("P26"), p26],
-        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51],
+        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51], [pn("P52"), p52p54],
       ];
       // `--nur P41`: nur dieser Punkt (Mutationsprobe, Wiederholung); die übrigen zählen dann als „nichts gemessen“, die Bilanz ist keine Vollbilanz.
       const nur = args.value("nur");
