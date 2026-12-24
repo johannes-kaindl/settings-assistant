@@ -1691,7 +1691,7 @@ async function p44p46(c: Ctx): Promise<void> {
       const w = await warte(`z.warn && z.wert !== "" && /switched off|abgeschaltet/i.test(z.text)`, 10_000);
       const waehrend = await gespeicherteWahl();
       // Ohne den Ist-Stand der Zeile und der Verbindung ist ein rotes P45 nicht zuzuordnen.
-      const ist = await c.cdp.evaluate(`const p = ${PLG}; const s = document.querySelector(".okit-model-bar-select"); const w = document.querySelector(".okit-model-bar-warn"); return { wert: s?.value, text: s?.selectedOptions[0]?.textContent, optionen: s ? [...s.options].map((o) => o.textContent) : [], warn: !!w && !w.classList.contains("is-hidden"), source: p.llm.source(), aktiv: p.llm.activeEndpointId?.() ?? null };`);
+      const ist = await c.cdp.evaluate(`const p = ${PLG}; const s = document.querySelector(".okit-model-bar-select"); const w = document.querySelector(".okit-model-bar-warn"); return { wert: s?.value, text: s?.selectedOptions[0]?.textContent, optionen: s ? [...s.options].map((o) => o.textContent) : [], warn: !!w && !w.classList.contains("is-hidden"), source: p.llm.source(), aktiv: p.llm.activeEndpointId?.() ?? null, fokus: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className : null };`);
       await fakeManagerAendere(c.cdp, { enabled: { zwei: true } });
       await c.cdp.evaluate(`const p = ${PLG}; p.llm.invalidate(); await p.llm.resolve(); return { ok: true };`);
       const zurueck = await warte(`z.text === "z-zwei" && !z.warn`, 10_000);
