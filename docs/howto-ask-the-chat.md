@@ -33,7 +33,7 @@ The history is off until you switch it on: set **Chats to keep** above 0 (for ex
 
 ## Read what was sent
 
-Under each of your questions a fold-out **Sent context** shows the plugins, the **Withheld keys (names only)**, files that could not be read, the endpoint, the model and the **Full prompt**. The full prompt is the instructions, the settings and your current question; earlier questions and answers of the same conversation are sent with it but are not repeated in that fold-out. All of this goes to the endpoint you configured. If that endpoint is a hosted provider, the settings of the chosen plugins went there, minus secrets.
+Under each of your questions a fold-out **Sent context** shows the plugins, the **Withheld keys (names only)**, files that could not be read, the endpoint, the model and the **Full prompt**. The full prompt is the instructions, the settings, the earlier questions and answers of the same conversation that are sent along, and your current question. All of this goes to the endpoint you configured. If that endpoint is a hosted provider, the settings of the chosen plugins went there, minus secrets.
 
 ## Read the answer
 

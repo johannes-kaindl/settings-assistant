@@ -1,4 +1,4 @@
-// vendored from code-kit@0.140.0, src/ts/pure/chat-archive.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/chat-archive.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The archive of a chat window as plain data: a title from the first question, a file name, a record with a header
  *  and a payload, the clean-up after a restart, and the choice of what to delete when a keep limit is reached.
  *
@@ -110,7 +110,8 @@ function clipBytes(s: string, maxBytes: number): string {
 
 /** The file name of a chat: `2026-10-27 14-02 <title>.json`. The stamp is the local time of `when`
  *  ({@link localFileStamp}; an invalid `Date` throws `RangeError`), the title is made safe for a file name
- *  ({@link sanitizeFilename}) and cut so that the whole name stays within 255 bytes of UTF-8, cut by whole code points.
+ *  ({@link sanitizeFilename}) and cut so that the whole name stays within 255 bytes of UTF-8, cut by whole code points. The title goes to NFC **before** the cut: some characters grow when composed
+ *  (U+1D160, U+0958), and `normalizePath` writes NFC.
  *  An empty title gives `2026-10-27 14-02.json`. `ext` goes without a dot and is never cut.
  *
  *  Why {@link sanitizeFilename} and not the `filename-policy` of the sanitizer (measured 2026-11-14, `tests/chat-archive.test.ts`, "against
@@ -123,7 +124,7 @@ function clipBytes(s: string, maxBytes: number): string {
 export function chatFileName(title: string, when: Date, ext = "json"): string {
   const stamp = localFileStamp(when);
   const tail = ext === "" ? "" : `.${ext}`;
-  const body = clipBytes(sanitizeFilename(onDisk(title)), MAX_NAME_BYTES - byteLength(stamp) - byteLength(tail) - 1);
+  const body = clipBytes(sanitizeFilename(onDisk(title).normalize("NFC")), MAX_NAME_BYTES - byteLength(stamp) - byteLength(tail) - 1);
   return body === "" ? `${stamp}${tail}` : `${stamp} ${body}${tail}`;
 }
 

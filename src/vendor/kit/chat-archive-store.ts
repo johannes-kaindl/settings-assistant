@@ -1,4 +1,4 @@
-// vendored from code-kit@0.140.0, src/ts/pure/chat-archive-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.145.0, src/ts/pure/chat-archive-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The store of the chat history: one `.json` per chat in a vault folder, through a narrow adapter (`app.vault.adapter` satisfies it).
  *  **No `obsidian` import** (decision of the master F-G2, 2026-10-27): adapter, clock and `normalizePath` come as parameters, so that
  *  Koda uses the same store with `payloadType: "koda-log/1"`. The dialog (`SuggestModal`) and the settings rows live in their own files
@@ -21,6 +21,7 @@
  *    (sync). Nothing is deleted unless the folder is the same and both counts are numbers of at least 1; the larger one applies.
  *    Clean-up removes exactly the path the folder listed, not a normalized spelling of it. A path listed twice (two files whose names
  *    the adapter normalizes to one) is skipped: neither shown nor counted nor deleted.
+ *  - **A name the disk refuses** (EILSEQ, ENAMETOOLONG) is replaced once by the bare time stamp, only where the store chose the name.
  *  - **Writes run one after another** per folder (`runExclusive`): the end of a round and then "New" do not overtake each other.
  *  - **`save` never throws.** An adapter error, an invalid date, an empty `plugin`, a cycle in the payload: one message through `onError`,
  *    result `null`. An invalid folder saves nothing and reports once per value, it does not silently fall back to the default.
@@ -139,6 +140,12 @@ export function checkChatArchiveFolder(raw: string, defaultFolder: string, confi
 }
 
 const READ_CHUNK = 16;
+/** Did the disk refuse the file name itself (a character newer than its Unicode tables, too many bytes)? */
+const isNameRefusal = (e: unknown): boolean => {
+  const code = (e as { code?: unknown } | null)?.code;
+  // With a code, only the code: the message carries the path, and a title may hold these words.
+  return /\b(EILSEQ|ENAMETOOLONG)\b/.test(typeof code === "string" ? code : e instanceof Error ? e.message : "");
+};
 const isJsonName = (name: string): boolean => name.length > 5 && name.toLowerCase().endsWith(".json");
 /** A single file name ending in `.json` (no path, no `..`). */
 const isChatFileName = (name: string): boolean => typeof name === "string" && isPathSegment(name) && isJsonName(name);
@@ -247,7 +254,15 @@ export function createChatArchive(opts: ChatArchiveOptions): ChatArchive {
           plugin, title, created: input.created ?? when, updated: when, model: input.model, thinking: input.thinking,
           payloadType: input.payloadType, payload: input.payload,
         });
-        await adapter.write(norm(`${folder}/${name}`), JSON.stringify(record));
+        const json = JSON.stringify(record);
+        try {
+          await adapter.write(norm(`${folder}/${name}`), json);
+        } catch (e) {
+          if (input.name !== undefined || !isNameRefusal(e)) throw e;
+          // The disk refuses the name the title made: the chat matters more than its name, so once more with the stamp alone.
+          name = uniqueChatFileName(chatFileName("", when), new Set((await adapter.list(norm(folder))).files.map(baseName)));
+          await adapter.write(norm(`${folder}/${name}`), json);
+        }
       } catch (e) {
         report(strings.saveFailed, e);
         return null;

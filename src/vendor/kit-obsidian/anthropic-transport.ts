@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/obsidian/anthropic-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/obsidian/anthropic-transport.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Transport für die native Messages-API von Anthropic (`transport: "anthropic"` am Endpunkt): ein `SseTransport`
  *  wie `createShortcutsChatTransport`, der den OpenAI-Körper des `chat-client` übersetzt, an `POST /v1/messages`
  *  schickt und die Antwort in OpenAI-SSE zurückübersetzt. `chat-client`, Schwärzung, Idle-Frist, Denkzerlegung und
@@ -68,9 +68,9 @@ export interface AnthropicTransportOptions {
   listTimeoutMs?: number;
 }
 
-/** Die Modell-Liste trägt den Schlüssel: eine Weiterleitung auf fremden Ursprung wird abgelehnt (am Desktop; mobil folgt `requestUrl` ihr selbst). */
+/** Die Modell-Liste trägt den Schlüssel: eine Weiterleitung auf fremden Ursprung wird abgelehnt (am Desktop Node, mobil `fetch` ohne Folgen). */
 async function requestUrlGet(url: string, headers: Record<string, string>): Promise<{ status: number; text: string }> {
-  const r = await createSafeRedirectRequest({ crossOrigin: "refuse" })({ url, method: "GET", headers, throw: false });
+  const r = await createSafeRedirectRequest({ crossOrigin: "refuse", withoutNode: "fetch" })({ url, method: "GET", headers, throw: false });
   return { status: r.status, text: r.text };
 }
 

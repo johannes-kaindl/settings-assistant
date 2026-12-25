@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -6,6 +6,7 @@ import { getLang, t, tn } from "../../../kit/i18n";
 import { thinkingLevelTexts, thinkingOffTexts } from "../../../kit-obsidian/thinking-control";
 import { openChatLeaf } from "../../../kit-obsidian/chat-leaf";
 import { createChatArchive, type ChatArchive } from "../../../kit/chat-archive-store";
+import { chatArchiveAdapter } from "../../../kit-obsidian/chat-archive-adapter";
 import { clampChatKeep } from "../../../kit-obsidian/chat-archive-settings";
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import { onLevelFor, thinkingFor, withThinkingLevel, type RequestSettings, type ThinkingLevel } from "../../../kit/sampling-profiles";
@@ -114,7 +115,7 @@ export class SettingsAssistantController {
       },
     });
     this.archive = createChatArchive({
-      adapter: this.app.vault.adapter,
+      adapter: chatArchiveAdapter(this.app),
       folder: () => this.settings.chatFolder,
       defaultFolder: `${this.manifest.name}/Chats`,
       keep: () => this.settings.chatKeep,

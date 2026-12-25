@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.164.6, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/core/chat-ask.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { buildContext, suggestPlugins, type PluginInfo } from "./chat-context";
 import { chatRoundMessages, chatRoundQuestion } from "../../../kit/chat-round";
 import { isStringList } from "../../../kit/string-list";
@@ -33,6 +33,11 @@ export interface PreparedAsk {
   selected: string[];
 }
 
+/** Was gesendet wurde, lesbar: Systemtext, frühere Runden mit Sprecher, dann die laufende Frage samt Kontext. */
+function fullPrompt(system: string, earlier: readonly WireMessage[], user: string): string {
+  return [system, ...earlier.map((m) => `[${m.role}]\n${m.content}`), user].join("\n\n");
+}
+
 /** Nachrichten je Runde: `[system, …frühere Runden, user(Kontext + "\n\n" + Frage)]`. Frühere Runden tragen nur Frage und Antwort, nie erneut den
  *  Kontext (der aktuelle steht in der letzten Nachricht). Welche früheren Runden dazugehören, entscheidet das Kit: `history` ist `historyForModel`,
  *  also nur abgeschlossene Runden plus die laufende Frage am Ende. */
@@ -54,7 +59,7 @@ export async function prepareAsk(input: { history: readonly HistoryMessage[]; se
   const ep = await deps.describeEndpoint();
   return {
     messages,
-    sent: { plugins: ids, redacted: built.redacted, unreadable: built.unreadable, endpoint: ep.endpoint, model: ep.model, prompt: `${built.system}\n\n${userContent}` },
+    sent: { plugins: ids, redacted: built.redacted, unreadable: built.unreadable, endpoint: ep.endpoint, model: ep.model, prompt: fullPrompt(built.system, messages.slice(1, -1), userContent) },
     selected: ids,
   };
 }
