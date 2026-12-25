@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.22.1] — 2026-12-25
+
 ### Changed
 
 - On phones and tablets, a chat request with an API key now only works if the server allows requests from the app (CORS). Servers without an API key are not affected.

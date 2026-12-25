@@ -1,6 +1,6 @@
 {
   "name": "settings-assistant",
-  "version": "0.22.0",
+  "version": "0.22.1",
   "description": "Change plugin settings and hotkeys through reviewed profiles or an LLM chat — recognised secrets left out, a diff before applying, and snapshots to roll back.",
   "type": "module",
   "scripts": {
