@@ -4,6 +4,23 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- On phones and tablets, a chat request with an API key now only works if the server allows requests from the app (CORS). Servers without an API key are not affected.
+- A profile no longer changes a setting whose current or new value contains a secret of the kinds listed under Security. The row then says “secret — never transferred via profiles. Set it in the plugin's settings.”
+- Past chats that go beyond **Chats to keep**, or that you delete, now follow Obsidian's setting **Deleted files** (system trash, `.trash` folder or permanent). Before, they were deleted for good.
+
+### Fixed
+
+- **Full prompt** under **Sent context** now also lists the earlier rounds of the conversation that are sent along. Before, they were sent but not shown there.
+- A setting you change while settings from another device arrive through sync is no longer set back to the older value.
+- A chat is saved even if the disk refuses the file name made from its first question. The file then has date and time as its name.
+
+### Security
+
+- With an API key, the model list and the connection test no longer follow a redirect to another host, port or protocol; enter the final address instead. Before, the key could be sent on to the new address. On phones and tablets, a request with an API key now follows no redirect at all.
+- More kinds of secrets inside setting values are left out of the chat, of saved profile notes and of what other plugins can read: `Authorization: Basic` headers, `api_key` and `client_secret` fields, and passwords after `curl -u` or `--password`. They are recognised by their form, so a short value or one without a digit can still be missed.
+
 ## [0.22.0] — 2026-12-24
 
 ### Added
