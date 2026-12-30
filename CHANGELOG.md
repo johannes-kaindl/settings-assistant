@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.23.0] — 2026-12-30
+
 ### Added
 
 - With an LLM Endpoint Manager that offers model profiles, the chat sends the profile's sampling values, thinking level, context window and answer length. Values set in this plugin still win, and **Request** names the profile a value comes from. A thinking level you pick for a model whose profile sets one is remembered for that model.
