@@ -2423,7 +2423,7 @@ async function p55(c: Ctx): Promise<void> {
       const id = ${q(PLUGIN_ID)};
       const path = app.vault.configDir + "/plugins/" + id + "/data.json";
       await app.plugins.disablePlugin(id);
-      const alt = JSON.parse(await app.vault.adapter.read(path));
+      const alt = (await app.vault.adapter.exists(path)) ? JSON.parse(await app.vault.adapter.read(path)) : {};
       alt.endpoints = [{ url: ${q(c.fake.url)}, apiKey: ${q(P55_KEY)}, model: ${q(FAKE_MODEL)} }];
       alt.endpointChoice = {};
       await app.vault.adapter.write(path, JSON.stringify(alt, null, 2));
