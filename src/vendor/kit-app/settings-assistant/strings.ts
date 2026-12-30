@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Texte von Settings Assistant (UI-STANDARD §10): EN kanonisch, DE vollständig. */
 export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "plugin.name": "Settings Assistant",
@@ -99,7 +99,7 @@ export const SETTINGS_ASSISTANT_STRINGS_EN: Record<string, string> = {
   "chat.addPlugin": "Add a plugin…",
   "chat.pluginsToggle": "Plugins ({0})",
   "chat.pluginsToggleLabel": "Plugins in this question: {0}. Tap to show or hide the list.",
-  "chat.empty.text": "No chat model is set up yet.",
+  "chat.empty.text": "No usable chat model is set up.",
   "chat.empty.cta": "Set up a chat model",
   "chat.think.on": "Thinking: {0}",
   "chat.think.off": "Thinking: off",
@@ -237,7 +237,7 @@ export const SETTINGS_ASSISTANT_STRINGS_DE: Record<string, string> = {
   "chat.addPlugin": "Plugin hinzufügen…",
   "chat.pluginsToggle": "Plugins ({0})",
   "chat.pluginsToggleLabel": "Plugins in dieser Frage: {0}. Tippen zeigt oder verbirgt die Liste.",
-  "chat.empty.text": "Es ist noch kein Chat-Modell eingerichtet.",
+  "chat.empty.text": "Es ist kein nutzbares Chat-Modell eingerichtet.",
   "chat.empty.cta": "Chat-Modell einrichten",
   "chat.think.on": "Denken: {0}",
   "chat.think.off": "Denken: aus",
@@ -277,3 +277,9 @@ export const SETTINGS_ASSISTANT_STRINGS_DE: Record<string, string> = {
 };
 
 export const SETTINGS_ASSISTANT_STRINGS = { en: SETTINGS_ASSISTANT_STRINGS_EN, de: SETTINGS_ASSISTANT_STRINGS_DE };
+
+/** Was ein Neubeginn mit Standardwerten kostet (Kit `external-settings`, `startOver`). */
+export const START_OVER = {
+  en: "The retention of snapshots then has its default values. Set it again before you apply something, because applying deletes older snapshots beyond it.",
+  de: "Die Aufbewahrung der Schnappschüsse steht danach auf den Standardwerten. Stell sie wieder ein, bevor du etwas anwendest, denn dabei werden ältere Schnappschüsse darüber hinaus gelöscht.",
+};

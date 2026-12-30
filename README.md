@@ -134,8 +134,8 @@ Apart from `export`, none of these commands writes a file; none of them creates 
 | Setting | What it does |
 |---|---|
 | Help | Opens the documentation and the issue tracker. |
-| Endpoint | With the LLM Endpoint Manager installed: choose an endpoint or let the first reachable one win. Without it: an ordered list of OpenAI-compatible servers, each with an optional API key and model (or **— (server picks)**), a connection status, the context length of the model when the server names it, and a **Test connection** button |
-| Request | The sampling values, thinking level and token budget actually sent for the current model family, with the last request and any deviations of the session. |
+| Endpoint | With the LLM Endpoint Manager installed: choose an endpoint or let the first reachable one win. Without it: an ordered list of OpenAI-compatible servers, each with an optional API key and model (or **— (server picks)**), a connection status (an API key belongs to the server it was entered for: after a change of host, port or `http`/`https` it is not sent until you press **Use it here too**), the context length of the model when the server names it, and a **Test connection** button |
+| Request | The sampling values, thinking level and token budget actually sent for the current model family (with a model profile of the LLM Endpoint Manager, the profile it comes from is named), with the last request and any deviations of the session. |
 | Retention | How many snapshots stay: **Keep from today**, **Keep per day**, **Keep per week**, **Keep per month**. Defaults 6, 7, 4 and 6; 0 keeps none for that period. |
 | Saved snapshots | The list of snapshots, newest first. Selecting one opens the restore dialog. |
 

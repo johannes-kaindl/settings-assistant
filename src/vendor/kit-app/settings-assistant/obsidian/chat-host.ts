@@ -1,8 +1,9 @@
-// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/obsidian/chat-host.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // Der Wirt des Chat-Fensters (obsidian-kit `buildChatWindow`, UI-STANDARD § 8 Baustein 12) und der Modellzeile (`buildModelBar`, Baustein 15).
 // Hier steht nur, was dieses Plugin selbst sagt: Kontext und Prompt (`prepareAsk`), Chips der Plugin-Auswahl, Vorschlagsblöcke und „Sent context“ unter
 // der Antwort. Den Linkschutz trägt der `domGuard` des Kit-Fensters. Verlauf, Eingabe, Abbruch, Fehlerzeile und Kopieren trägt das Kit.
 import { ItemView, setIcon, type App, type WorkspaceLeaf } from "obsidian";
+import { letModEnterThrough } from "../../../kit-obsidian/mod-enter";
 import { getLang, t } from "../../../kit/i18n";
 import { EMPTY_CHAT, type ChatHistory, type ChatModelMessage } from "../../../kit/chat-history";
 import { buildChatWindow, type ChatSendHandlers, type ChatSendResult, type ChatWindow } from "../../../kit-obsidian/chat-window";
@@ -53,6 +54,11 @@ export interface ChatHostDeps extends ChatAnswerDeps {
 
 export class SettingsChatHost extends ItemView {
   private endpointOk = false;
+  /** Nummer der zuletzt begonnenen Auflösung und der jüngsten, deren Ergebnis gilt: eine langsame alte darf eine neuere nicht überschreiben. */
+  private resolveNo = 0;
+  private resolvedNo = 0;
+  /** Was das Fenster zuletzt gezeichnet hat; `reload()` vergleicht damit, nicht mit dem Stand bei seinem Beginn (laufen zwei zugleich, zeichnete sonst keiner). */
+  private drawn: { ok: boolean; reason: string | undefined } = { ok: false, reason: undefined };
   private win: ChatWindow | null = null;
   private bar: ModelBar | null = null;
   private handoff: KodaHandoffButton | null = null;
@@ -73,6 +79,7 @@ export class SettingsChatHost extends ItemView {
   getIcon(): string { return "sliders-horizontal"; }
 
   async onOpen(): Promise<void> {
+    letModEnterThrough(this);
     await this.resolve();
     this.build();
   }
@@ -94,28 +101,44 @@ export class SettingsChatHost extends ItemView {
   openArchive(): void { this.win?.openArchive(); }
 
   /** Nach einer geänderten Aufbewahrung folgt der Verlauf-Knopf des Fensters. */
-  refreshArchive(): void { this.win?.refresh(); }
+  refreshArchive(): void { this.redraw(); }
 
-  /** Die Modellzeile des offenen Fensters, Ziel des Befehls „Denken umschalten“; ohne Endpunkt oder nach dem Schließen keine. */
+  /** Die Modellzeile des offenen Fensters, Ziel des Befehls „Denken umschalten“; ohne einen Endpunkt zur Wahl oder nach dem Schließen keine. */
   thinkingBar(): ModelBar | null { return this.bar; }
 
-  private async resolve(): Promise<boolean> {
-    try { this.endpointOk = await this.deps.resolveEndpoint(); } catch { this.endpointOk = false; }
-    return this.endpointOk;
+  private async resolve(): Promise<void> {
+    const no = ++this.resolveNo;
+    let ok = false;
+    try { ok = await this.deps.resolveEndpoint(); } catch { /* ohne Auflösung kein nutzbarer Endpunkt */ }
+    if (no < this.resolvedNo) return;
+    this.resolvedNo = no;
+    this.endpointOk = ok;
   }
 
-  /** Nach Änderungen an Endpunkt oder Einstellungen. Ändert sich der Endpunkt-Zustand, zeichnet das Fenster neu (`refresh()` baut auch die
+  private markDrawn(): void { this.drawn = { ok: this.endpointOk, reason: this.deps.endpointReason?.() }; }
+
+  private redraw(): void {
+    this.markDrawn();
+    this.win?.refresh();
+  }
+
+  /** Auch ohne nutzbaren Endpunkt steht die Modellzeile da, solange der Manager andere anbietet: das Gespräch bleibt dann stehen (Kit SK-19), und hier wählt man den Ausweg.
+   *  Ohne jeden Endpunkt fehlt sie: sie sagte sonst, der Endpunkt antworte nicht. */
+  private barWanted(): boolean { return this.endpointOk || this.deps.llm.endpoints().length > 0; }
+
+  /** Nach Änderungen an Endpunkt oder Einstellungen. Ändert sich der Endpunkt-Zustand oder braucht es die Modellzeile neu oder nicht mehr, zeichnet das Fenster neu (`refresh()` baut auch die
    *  Bereiche unter den Antworten neu; sonst bleibt „gespeichert“ an einem Vorschlagsblock nicht erhalten); sonst genügt die Modellzeile.
    *  `models`: auch die Modell-Liste neu laden (der Endpunkt oder die Liste der Endpunkte hat sich geändert). */
   async reload(opts: { models?: boolean } = {}): Promise<void> {
-    const before = this.endpointOk, grund = this.deps.endpointReason?.();
-    if ((await this.resolve()) !== before || this.deps.endpointReason?.() !== grund) { this.win?.refresh(); return; }
+    await this.resolve();
+    if (this.endpointOk !== this.drawn.ok || this.deps.endpointReason?.() !== this.drawn.reason || this.barWanted() !== (this.bar !== null)) { this.redraw(); return; }
     this.bar?.update();
     if (opts.models === true) void this.bar?.refresh();
   }
 
   private build(): void {
     this.win?.destroy();
+    this.markDrawn();
     const d = this.deps;
     const root = this.contentEl;
     root.empty();
@@ -181,9 +204,8 @@ export class SettingsChatHost extends ItemView {
   private drawComposer(el: HTMLElement): () => void {
     this.chipsEl = el.createDiv({ cls: "sa-chat-chips", attr: { "aria-label": t("chat.chips") } });
     this.fillChips();
-    if (!this.endpointOk) return () => { this.dropToggle(); };
     const d = this.deps;
-    const bar = buildModelBar({
+    const bar = !this.barWanted() ? null : buildModelBar({
       app: d.app,
       containerEl: el,
       llm: d.llm,
@@ -197,7 +219,7 @@ export class SettingsChatHost extends ItemView {
     this.handoff = buildKodaHandoffButton(el, { app: d.app, lang: getLang() === "de" ? "de" : "en", from: "Settings Assistant", text: () => this.handoffText(), paths: () => [] });
     return () => {
       this.handoff = null;
-      bar.destroy();
+      bar?.destroy();
       if (this.bar === bar) this.bar = null;
       this.dropToggle();
     };

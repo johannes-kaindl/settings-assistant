@@ -41,6 +41,8 @@ Matching the name alone is what comparable tools do, and it is too coarse. Measu
 
 The API keys of this plugin's own endpoint list are not kept in `data.json`. They are stored in Obsidian's secret storage, and `data.json` holds only a reference. The plugin requires Obsidian 1.16.2 or newer. An older plaintext key is moved there at the first start and removed from the file.
 
+A stored key belongs to the server it was entered for, and each device remembers this for itself. If the address of an entry changes to another host, another port, or `http` instead of `https`, the key is not sent; the row says **Key belongs to another server** and offers **Use it here too**. Another path, a trailing slash, upper and lower case, a written-out default port and `localhost` versus `127.0.0.1` do not count as another server.
+
 ## Where the rule stops
 
 Be clear about what this does not do.

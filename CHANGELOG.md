@@ -4,6 +4,30 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- With an LLM Endpoint Manager that offers model profiles, the chat sends the profile's sampling values, thinking level, context window and answer length. Values set in this plugin still win, and **Request** names the profile a value comes from. A thinking level you pick for a model whose profile sets one is remembered for that model.
+
+### Changed
+
+- If the chosen endpoint is switched off, the chat keeps the conversation and the model row offers the other endpoints. The note now reads "No usable chat model is set up."
+- If the plugin's own `data.json` is there but cannot be read (half written, empty, damaged), the plugin does not start and leaves the file as it is. A notice offers to start over with default settings and says that the retention of snapshots then has its default values.
+
+### Fixed
+
+- Cmd+Enter on the Mac sends in the chat again.
+- The text of an answer and of the model's thoughts in the sidebar can be selected and copied.
+- Switching an endpoint off and on quickly no longer leaves the chat blocked although the endpoint is ready.
+- A settings profile saved as a note gives back exactly the saved values.
+- Settings changed on two devices or saved while the file is blocked get lost much less often. The plugin reads every save of its own settings back and says so if a change did not reach the file.
+- In a German interface, the reason why a chat request was not sent or was stopped is a German sentence.
+
+### Security
+
+- An API key in the plugin's own endpoint list belongs to the server it was entered for. If the address of an entry changes to another server (another host, another port, or `http` instead of `https`), also through sync, the key is not sent there. The row says **Key belongs to another server** and offers **Use it here too**. Keys that are set up already keep working after the update.
+- The endpoint list says when an entry uses a key that is not stored on this device.
+- Error messages no longer repeat a server address as typed, which could contain a user name or password. A request with a key accepts `http` and `https` addresses only.
+
 ## [0.22.1] — 2026-12-25
 
 ### Changed

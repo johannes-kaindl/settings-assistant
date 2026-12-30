@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/obsidian/model-bar-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/obsidian/model-bar-strings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Default-Texte (EN/DE) für `buildModelBar` — nach dem Muster von `chat-window-strings.ts`: das Kit formuliert nichts fest, aber jedes Plugin soll
  *  „Modell“, „Modelle neu laden“ oder „Endpunkte verwalten …“ nicht selbst erfinden.
  *
@@ -21,6 +21,8 @@ export interface ModelBarStrings {
   automatic: string;
   /** Derselbe Eintrag, wenn der Endpunkt sein Standard-Modell nennt (`source().defaultModel`). */
   automaticWith: (defaultModel: string) => string;
+  /** Statt „Automatisch“, wo ein Modell gewählt sein muss (`needsModel`) und noch keins gewählt ist. */
+  chooseModel: string;
   /** Zusatz an einem gewählten Modell, das der Endpunkt nicht (mehr) listet. */
   savedSuffix: string;
   /** Aktionseintrag am Ende der Liste (seit 0.87.0 „Endpunkte verwalten …“): öffnet die Einstellungen des Managers, wählt nichts. */
@@ -39,7 +41,7 @@ export interface ModelBarStrings {
   noModels: string;
   /** Tooltip des geschlossenen Dropdowns: Modell und Endpunkt. */
   tooltipModelAt: (model: string, endpoint: string) => string;
-  /** Tooltip und Warnzeichen, wenn der festgelegte Endpunkt nicht mehr gilt und „Automatisch“ einspringt. */
+  /** Tooltip und Warnzeichen, wenn der festgelegte Endpunkt nicht mehr gilt und „Automatisch“ einspringt. `endpoint` ist der Name, leer, wenn ihn niemand mehr kennt (nie die Kennung). */
   orphaned: (reason: "disabled" | "not-found" | "secret-missing", endpoint: string) => string;
   /** Tooltip einer Alt-Wahl, die nur ein Modell trägt (kein Endpunkt). */
   legacyAuto: string;
@@ -66,6 +68,7 @@ export const MODEL_BAR_STRINGS_EN: ModelBarStrings = {
   refresh: "Reload models",
   automatic: "Automatic",
   automaticWith: (m) => `Automatic (${m})`,
+  chooseModel: "Choose a model",
   savedSuffix: "(saved)",
   otherEndpoint: "Manage endpoints …",
   automaticAt: (e, m) => `Automatic (${e} · ${m})`,
@@ -75,7 +78,10 @@ export const MODEL_BAR_STRINGS_EN: ModelBarStrings = {
   unreachable: "not reachable",
   noModels: "no models reported",
   tooltipModelAt: (m, e) => `${m} — ${e}`,
-  orphaned: (r, e) => (r === "disabled" ? `${e} is switched off` : r === "secret-missing" ? `${e} has no key` : `${e} no longer exists`),
+  orphaned: (r, e) => {
+    const name = e === "" ? "The selected endpoint" : e;
+    return r === "disabled" ? `${name} is switched off` : r === "secret-missing" ? `${name} has no key` : `${name} no longer exists`;
+  },
   legacyAuto: "applies to the automatic endpoint",
   loadedAll: (n, e) => `${n === 1 ? "1 model" : `${n} models`} in ${e === 1 ? "1 endpoint" : `${e} endpoints`} loaded`,
   hintUnreachable: "The endpoint does not answer; the saved model stays selected.",
@@ -91,6 +97,7 @@ export const MODEL_BAR_STRINGS_DE: ModelBarStrings = {
   refresh: "Modelle neu laden",
   automatic: "Automatisch",
   automaticWith: (m) => `Automatisch (${m})`,
+  chooseModel: "Modell wählen",
   savedSuffix: "(gespeichert)",
   otherEndpoint: "Endpunkte verwalten …",
   automaticAt: (e, m) => `Automatisch (${e} · ${m})`,
@@ -100,7 +107,10 @@ export const MODEL_BAR_STRINGS_DE: ModelBarStrings = {
   unreachable: "nicht erreichbar",
   noModels: "keine Modelle gemeldet",
   tooltipModelAt: (m, e) => `${m} — ${e}`,
-  orphaned: (r, e) => (r === "disabled" ? `${e} ist abgeschaltet` : r === "secret-missing" ? `${e} hat keinen Schlüssel` : `${e} ist nicht mehr da`),
+  orphaned: (r, e) => {
+    const name = e === "" ? "Der gewählte Endpunkt" : e;
+    return r === "disabled" ? `${name} ist abgeschaltet` : r === "secret-missing" ? `${name} hat keinen Schlüssel` : `${name} ist nicht mehr da`;
+  },
   legacyAuto: "gilt für den automatischen Endpunkt",
   loadedAll: (n, e) => `${n === 1 ? "1 Modell" : `${n} Modelle`} in ${e === 1 ? "1 Endpunkt" : `${e} Endpunkten`} geladen`,
   hintUnreachable: "Der Endpunkt antwortet nicht; das gespeicherte Modell bleibt gewählt.",

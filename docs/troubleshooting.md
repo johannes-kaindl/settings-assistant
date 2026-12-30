@@ -74,9 +74,15 @@ Each entry starts with what you see — the wording is the plugin's own English 
 
 **Fix:** the value you asked for is not accepted by that plugin. Choose a value it accepts.
 
-## No chat model is set up yet.
+## Key belongs to another server
 
-**Cause:** the chat found no reachable endpoint.
+**Cause:** the address of an endpoint changed to another host, port or protocol after its API key was entered, on this device or through sync. The key is not sent to the new address.
+
+**Fix:** if the new server may receive this key, press **Use it here too** in the row. Otherwise enter the key of the new server, or set the former address again.
+
+## No usable chat model is set up.
+
+**Cause:** the chat found no reachable endpoint. If only the chosen endpoint is switched off, pick another one in the model row.
 
 **Fix:** press **Set up a chat model**, then add your server under **Endpoint** and press **Test connection**. The row status says why a server is not reachable: **Connection refused — server not running or wrong port.**, **Unknown host — typo in the address?**, **Timed out — network unreachable.**, **Answers, but is not an OpenAI-compatible endpoint.** or **Access denied — API key missing or invalid.** Local servers usually need a port, for example `http://127.0.0.1:1234`. For server setup see the [local LLM setup guide](https://jkaindl.de/uplink/llm-setup/).
 

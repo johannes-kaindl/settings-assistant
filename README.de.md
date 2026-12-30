@@ -134,8 +134,8 @@ Außer `export` schreibt keiner dieser Befehle eine Datei; keiner legt einen Sch
 | Einstellung | Was sie tut |
 |---|---|
 | Hilfe | Öffnet die Dokumentation und den Issue-Tracker. |
-| Endpunkt | Mit installiertem LLM Endpoint Manager: einen Endpunkt wählen oder den ersten erreichbaren gewinnen lassen. Ohne ihn: eine geordnete Liste OpenAI-kompatibler Server, je mit optionalem API-Schlüssel und Modell, Verbindungsstatus und Knopf **Verbindung prüfen**. |
-| Request | Die tatsächlich gesendeten Sampling-Werte, Denkstufe und das Token-Budget für die aktuelle Modellfamilie, dazu die letzte Anfrage und Abweichungen der Sitzung. |
+| Endpunkt | Mit installiertem LLM Endpoint Manager: einen Endpunkt wählen oder den ersten erreichbaren gewinnen lassen. Ohne ihn: eine geordnete Liste OpenAI-kompatibler Server, je mit optionalem API-Schlüssel und Modell, Verbindungsstatus und Knopf **Verbindung prüfen**. Ein API-Schlüssel gehört zu dem Server, für den er eingegeben wurde: Nach einem Wechsel von Host, Port oder `http`/`https` wird er erst nach **Hier auch verwenden** gesendet. |
+| Request | Die tatsächlich gesendeten Sampling-Werte, Denkstufe und das Token-Budget für die aktuelle Modellfamilie (bei einem Modellprofil des LLM Endpoint Manager steht dabei, aus welchem Profil ein Wert stammt), dazu die letzte Anfrage und Abweichungen der Sitzung. |
 | Aufbewahrung | Wie viele Schnappschüsse bleiben: **Behalten von heute**, **Behalten je Tag**, **Behalten je Woche**, **Behalten je Monat**. Standard 6, 7, 4 und 6; 0 behält für den Zeitraum keinen. |
 | Gespeicherte Schnappschüsse | Die Liste der Schnappschüsse, neueste zuerst. Ein Klick öffnet den Zurückholen-Dialog. |
 

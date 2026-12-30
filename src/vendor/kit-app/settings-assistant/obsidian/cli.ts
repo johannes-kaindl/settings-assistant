@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/obsidian/cli.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** Die Befehle des Plugins am Obsidian-CLI (Vertrag: code-kit `cli-contract`, Anmeldung: obsidian-kit `cli-actions`). Jede Aktion übersetzt nur: die Liste der Schnappschüsse ist `listSnapshots`,
  *  das Lesen die Anbieter-API (`readSettings`), die Prüfzeilen rechnet `ApplyService.plan`, die Vorschau des Zurückholens `ApplyService.planRestore`, also dieselben Funktionen wie hinter den Dialogen.
  *  Zugesagt ist „ein Diff vor jedem Schreiben“: am CLI wird nichts angewendet und nichts zurückgeholt, `applyInteractive` und `restoreInteractive` ruft hier niemand (sie öffnen Dialoge).
@@ -210,7 +210,7 @@ async function exportState(call: CliCall, write: boolean): Promise<CliOutcome> {
   let path: string;
   let nameMayDiffer = false;
   if (write) {
-    const made = await createNote(call.app, { folder, name, content: note.text, caller: "settings-assistant" });
+    const made = await createNote(call.app, { folder, name, content: note.text, caller: "settings-assistant", origin: "own" });
     if (!made.ok) throw new CliActionError("failed", "the note could not be created");
     path = made.path;
   } else {

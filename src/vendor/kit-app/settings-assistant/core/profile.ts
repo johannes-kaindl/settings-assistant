@@ -1,9 +1,10 @@
-// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/core/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/core/profile.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 // src/core/profile.ts
 import { isValidPluginId } from "../../../kit/plugin-id";
 import { OBSIDIAN_FILES, isPlainObject, targetKey, type Json, type ObsidianFile, type ProfileEntry, type SettingsProfile, type Target } from "./types";
 import { errorMessage } from "../../../kit/error-message";
 import { hasNumberRoundtripLoss } from "../../../kit/json-roundtrip";
+import { quietJson } from "../../../kit/quiet-json";
 
 export const PROFILE_VERSION = 1;
 /** Einzige Stelle für die Plugin-ID-Prüfung: die Pfadsicherheits-Prüfung des Kits (`obsidian-kit` `pure/plugin-id`).
@@ -79,7 +80,8 @@ export function serializeProfile(p: SettingsProfile): string {
   // Obsidian-Dateien NACH plugins, damit parse(serialize(p)) dieselbe entries-Reihenfolge ergibt.
   for (const e of p.entries) if (e.target.kind === "obsidian") out[e.target.file] = e.values;
   if (Object.keys(p.notes).length > 0) out.notes = p.notes;
-  return JSON.stringify(out, null, 2);
+  // Der Block steht in einer Notiz und trägt fremde Werte.
+  return quietJson(JSON.stringify(out, null, 2));
 }
 
 export function noteKey(t: Target, path: readonly string[]): string {

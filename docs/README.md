@@ -11,7 +11,7 @@ Organised after [Diátaxis](https://diataxis.fr/): learning something, getting s
 | **[Getting started: First profile](tutorial-first-profile.md)** | Learning-oriented. Write a profile in a note, read the check rows, apply one change and undo it. |
 | **[Align two vaults](howto-align-two-vaults.md)** | Task-oriented. Carry settings from one vault to another with a profile note. |
 | **[Ask the chat](howto-ask-the-chat.md)** | Task-oriented. Let a local model draft a profile, read what it was sent, apply or save the result. |
-| **[Troubleshooting](troubleshooting.md)** | Task-oriented. "No chat model is set up yet", "Profile is not valid JSON", "Another apply run is still in progress". |
+| **[Troubleshooting](troubleshooting.md)** | Task-oriented. "No usable chat model is set up", "Profile is not valid JSON", "Another apply run is still in progress". |
 | **[Profile format](reference-profile-format.md)** | Reference. Every section, the version rule, notes, unknown sections. |
 | **[Check rows](reference-check-rows.md)** | Reference. Every row status with its exact text, and the outcomes after an apply. |
 | **[Known limits](reference-known-limits.md)** | Reference. What version 1 does not do, and the small quirks that are known. |

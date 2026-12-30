@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.168.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -166,7 +166,7 @@ export class SettingsAssistantController {
       thinking: {
         family: () => this.llm.source().family,
         backend: () => this.llm.source().backend,
-        current: () => thinkingFor(this.settings.request, CHAT_MODE),
+        current: () => thinkingFor(this.settings.request, CHAT_MODE, this.llm.thinkingContext()),
         onLevel: () => onLevelFor(this.settings.request, CHAT_MODE),
         setLevel: (l) => this.setChatThinking(l),
         // Die Modellzeile zeigt die Stufen seit Kit 0.73.0 immer als Auswahl; die Einstellung „Stufenwahl im Chat“ (`levelPickerInChat`) hat dort keine Wirkung mehr. Der Kit-Vertrag verlangt die Funktion trotzdem.
@@ -273,14 +273,14 @@ export class SettingsAssistantController {
   }
 
   private async setChatThinking(level: ThinkingLevel): Promise<void> {
-    await this.saveRequestSettings(withThinkingLevel(this.settings.request, CHAT_MODE, level));
+    await this.saveRequestSettings(withThinkingLevel(this.settings.request, CHAT_MODE, level, this.llm.thinkingContext()));
   }
 
   /** Neue Notiz im Ordner der aktiven Notiz (sonst Vault-Wurzel) über den Kit-Baustein `createNote` (obsidian-kit 0.111.0): ein vorhandener Name bekommt ` 2`, ` 3` …,
-   *  der Name läuft durch die Dateinamen-Richtlinie. Ein Fehler wirft wie früher `vault.create`, die Aufrufer zeigen ihn. */
+   *  der Name läuft durch die Dateinamen-Richtlinie. `origin: "own"`: Im Codeblock ist schon alles Text (`quietJson`), ein Zeichen im Wert käme beim Anwenden in den Einstellungen an. Ein Fehler wirft wie früher `vault.create`, die Aufrufer zeigen ihn. */
   private async saveProfileNote(name: string, text: string): Promise<string> {
     const folder = this.app.workspace.getActiveFile()?.parent?.path ?? "";
-    const r = await createNote(this.app, { folder, name, content: text, caller: this.manifest.id });
+    const r = await createNote(this.app, { folder, name, content: text, caller: this.manifest.id, origin: "own" });
     if (!r.ok) throw new Error(r.message);
     return r.path;
   }
@@ -323,12 +323,19 @@ export class SettingsAssistantController {
   }
 
   private endpointReason: string | undefined;
+  private endpointNo = 0;
+  private endpointDoneNo = 0;
 
   /** Löst die Chat-Quelle auf (Manager, sonst lokale Liste); die Verbindung merkt die lokale Auflösung bis `invalidate()`. */
   async resolveEndpoint(): Promise<EndpointConfig | null> {
+    const no = ++this.endpointNo;
     const r = await this.llm.resolve();
-    this.endpointReason = r.kind === "manager" && r.config === null && r.reason !== undefined && r.reason !== "no-endpoint"
-      ? managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.reason) : undefined;
+    // Der Grund gehört zur zuletzt begonnenen Auflösung, wie der Zustand im Chat (`chat-host`).
+    if (no >= this.endpointDoneNo) {
+      this.endpointDoneNo = no;
+      this.endpointReason = r.kind === "manager" && r.config === null && r.reason !== undefined && r.reason !== "no-endpoint"
+        ? managerErrorText(resolveLlmConnectionStrings({ lang: getLang() }), r.reason) : undefined;
+    }
     return r.config ?? null;
   }
 

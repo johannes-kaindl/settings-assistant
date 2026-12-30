@@ -1,10 +1,10 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.168.0"
+      "ref": "0.172.0"
     },
     "code-kit": {
-      "ref": "0.145.0"
+      "ref": "0.152.0"
     }
   },
   "targets": [
@@ -96,7 +96,13 @@
         "visible-line",
         "folder-scope",
         "race-abort",
-        "data-url"
+        "data-url",
+        "diff",
+        "kept-lines",
+        "model-profiles",
+        "quiet-text",
+        "read-value",
+        "word-diff"
       ]
     },
     {
@@ -123,7 +129,17 @@
         "chat-round",
         "tool-runner",
         "endpoint-origin",
-        "koda-handoff-source"
+        "koda-handoff-source",
+        "edit-confirmed",
+        "editor-write",
+        "frontmatter",
+        "quiet-code",
+        "quiet-json",
+        "quiet-marks",
+        "quiet-note",
+        "quiet-places",
+        "round-model",
+        "strict-text"
       ],
       "rewrite": [
         [
@@ -217,7 +233,18 @@
         "koda-handoff",
         "dropdown-measure",
         "chat-archive-adapter",
-        "trash-path"
+        "trash-path",
+        "device-store",
+        "edit-note",
+        "foreign-note",
+        "key-servers",
+        "mod-enter",
+        "note-flush",
+        "note-settled",
+        "plugin-dir",
+        "settings-file-notices",
+        "short-name",
+        "transport-error-texts"
       ],
       "rewrite": [
         [

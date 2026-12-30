@@ -1,5 +1,5 @@
 /**
- * GUI-Smoke — faehrt die Pruefpunkte P1-P54 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
+ * GUI-Smoke — faehrt die Pruefpunkte P1-P55 gegen ein LAUFENDES Obsidian (CORE-TEST-02 b).
  *
  * Gemessen wird die SACHE: Dateiinhalt auf Platte (`sa-probe/data.json`, `hotkeys.json`, Schnappschuss-
  * Manifest), Dialogtext, Notice — nicht die Existenz eines Elements. Das Testplugin `sa-probe`
@@ -32,7 +32,7 @@
  * `npm run smoke:gui -- --launch --dataview --port <PORT>` fuehrt NUR drei eigene Punkte (D1-D3, eigener Nenner) und legt Dataview in den
  * Vault: die drei Dateien werden aus einer vorhandenen Installation unter ~/Documents/*\/.obsidian/plugins/dataview LESEND kopiert (oder
  * aus `DATAVIEW_QUELLE=<Ordner>`), JS-Abfragen und Inline-JS stehen an. D2 ist die Gegenprobe und laeuft zuerst: schlaegt sie nicht an
- * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P54.
+ * (kein Marker am nackten Renderer), sind D1 und D3 „nichts gemessen“, nicht „sicher“. Der Nenner ohne den Schalter bleibt bei P1-P55.
  *
  * Der erste Lauf nach Profilanlage ist ein Aufwaermlauf und zaehlt nicht. Die regulaere Instanz auf 9222
  * wird nicht angefasst. Gemessen wird im eigenen Staging-Vault (`stagingVaultDir()`), nie im
@@ -47,6 +47,7 @@ import { cwd } from "node:process";
 
 import { fakeManagerAendereMit as fakeManagerAendere } from "../../../tools/obsidian-cdp/fake-manager.js";
 import { Cdp, attachTo, beimAbbruch, bereiteInstanzVor, clearNotices, closeExtraLeaves, entferneFakeManager, installFakeManager, istAbgebrochen, notices, openExisting, pollUntil, reopenNote, requireVisible, schliesseDialog, schliesseEinstellungen } from "../../../tools/obsidian-cdp/cdp.js";
+import { capture } from "../../../tools/obsidian-cdp/shot.js";
 import { messeFolge, zeichneFolge } from "../../../tools/obsidian-cdp/folge.js";
 import { fokusAufraeumSkript, fokusMutationSkript, gegenprobeErreichbarkeit, gegenprobeFokus, messeDenkblockKopierbar, messeErreichbarkeit, messeFokusFenster, optOutPflicht, zeichneDenkblock, zeichnePflicht } from "../../../tools/obsidian-cdp/pflichtpunkte.js";
 import { neutralizeModelMarkdown } from "../src/vendor/kit/safe-markdown";
@@ -131,6 +132,7 @@ const PUNKTE = [
   "P52 ohne Koda zeigt der Chat keinen Knopf „In Koda weiterreden“",
   "P53 mit Fake-Koda ist der Knopf nach der ersten Antwort sichtbar; Klick uebergibt das Gespraech ohne Profilbloecke, gesendet wird nichts",
   "P54 nach „Neu“ verschwindet der Knopf",
+  "P55 Schluessel je Server (eigene Liste ohne Manager): nach dem Wechsel der Adresse auf einen anderen Server meldet die Zeile „Key belongs to another server“ mit „Use it here too“, die neue Adresse bekommt den Schluessel nicht; nach dem Klick geht er wieder mit",
 ] as const;
 type PunktName = (typeof PUNKTE)[number];
 const pn = (prefix: string): PunktName => {
@@ -249,7 +251,7 @@ function antwortFuer(body: string): string {
   return CHAT_ANSWER;
 }
 
-interface FakeEndpoint { url: string; close: () => Promise<void>; readonly bodies: string[]; readonly auth: string[] }
+interface FakeEndpoint { url: string; close: () => Promise<void>; readonly bodies: string[]; readonly auth: string[]; /** Kopfzeilen JEDER Anfrage (auch Modell-Liste), als JSON-Text. */ readonly koepfe: string[] }
 /** Seit Welle 20 der zentrale Stub (`tools/obsidian-cdp/llm-stub.ts`): CORS an, strenge Pfade, Antwort in zwei Haelften
  *  nach `antwortFuer`. `bodies` und `auth` sind Getter ueber den Mitschnitt der Chat-Anfragen (wie der alte Server). */
 async function startFakeEndpoint(): Promise<FakeEndpoint> {
@@ -262,6 +264,7 @@ async function startFakeEndpoint(): Promise<FakeEndpoint> {
     url: stub.url,
     get bodies() { return chat().map((a) => a.body); },
     get auth() { return chat().map((a) => String(a.header.authorization ?? "")); },
+    get koepfe() { return stub.anfragen().map((a) => JSON.stringify(a.header)); },
     close: () => stub.stop(),
   };
 }
@@ -2373,8 +2376,112 @@ async function p41(c: Ctx): Promise<void> {
     `Knopf in der Knopfreihe ${String(m.knopfInReihe)} · Text „${m.text}“ · Desktop: Knopf ${m.desk.knopf}, Chip-Zeile sichtbar ${String(m.desk.chips)} · Handy mit Fokus: Knopf ${m.mobil.knopf}, Chip-Zeile sichtbar ${String(m.mobil.chips)} · Tipp: Zeile ${String(m.auf.chips)} (aria-expanded ${String(m.auf.expanded)}), zweiter Tipp: ${String(m.zu.chips)} (${String(m.zu.expanded)}) · Handy ohne Fokus: Knopf ${m.ohneFokus.knopf}, Zeile ${String(m.ohneFokus.chips)}`);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Schluessel je Server (Kit `key-servers`)
+// ---------------------------------------------------------------------------------------------
+const P55_KEY = "sk-FAKE-SMOKE-P55";
+let BILDER: string | undefined;
+
+/** Neuen Chat oeffnen, Frage senden und warten, bis `server` eine weitere Chat-Anfrage sieht (oder die Frist um ist): liefert deren `authorization` oder `null`. */
+async function p55Senden(c: Ctx, server: FakeEndpoint, frage: string): Promise<string | null> {
+  const vorher = server.auth.length;
+  await c.cdp.evaluate(`app.workspace.detachLeavesOfType("settings-assistant-chat"); await new Promise((r) => setTimeout(r, 300)); app.commands.executeCommandById(${q(`${PLUGIN_ID}:open-chat`)}); return { ok: true };`);
+  const da = await pollUntil<{ ok: boolean }>(c.cdp, `return document.querySelector(".okit-chat-input") ? { ok: true } : null;`, 10_000, 250).catch(() => null);
+  if (!da) return null;
+  await neuBeginnen(c);
+  await chatAbsenden(c, frage);
+  const bis = Date.now() + 20_000;
+  while (server.auth.length <= vorher && Date.now() < bis) await sleep(300);
+  return server.auth.length > vorher ? (server.auth[server.auth.length - 1] ?? "") : null;
+}
+
+/** Ein Schluessel wird fuer Server A gespeichert, dann zeigt die Zeile auf Server B (anderer Port). Meldet an einer Fassung ohne Bindung ROT, statt abzubrechen. */
+async function p55(c: Ctx): Promise<void> {
+  const b = await startFakeEndpoint();
+  let secretId: string | null = null;
+  let stelle: SettingsStelle | null = null;
+  const bestand = (await c.cdp.evaluate<{ j: string }>(`const s = app.plugins.plugins[${q(PLUGIN_ID)}].settings; return { j: JSON.stringify({ endpoints: s.endpoints, endpointChoice: s.endpointChoice }) };`)).j;
+  // Zuruecksetzen auch beim Abbruch (Ctrl-C): die Liste, wie sie war, und der Platzhalter-Schluessel aus dem Schluesselbund (`deleteSecret`, nicht leeren: das liesse den Eintrag stehen).
+  const zurueck = beimAbbruch(async () => {
+    await c.cdp.evaluate(`
+      if (!app.plugins.plugins[${q(PLUGIN_ID)}]) await app.plugins.enablePlugin(${q(PLUGIN_ID)});
+      const p = app.plugins.plugins[${q(PLUGIN_ID)}];
+      const s = app.secretStorage;
+      // Die Kennung aus dem Punkt, sonst die der Zeile (Abbruch, bevor sie gelesen war) — nur, wenn dort der Platzhalter liegt.
+      const zeile = p.settings.endpoints[0]?.secretId;
+      const ids = [${secretId === null ? "null" : q(secretId)}, zeile && s.getSecret(zeile) === ${q(P55_KEY)} ? zeile : null].filter(Boolean);
+      Object.assign(p.settings, JSON.parse(${q(bestand)}));
+      p.llm.invalidate();
+      await p.saveSettings();
+      for (const id of new Set(ids)) await s.deleteSecret?.(id);
+      return { ok: true };
+    `);
+  }, "P55 Platzhalter-Schluessel abraeumen");
+  try {
+    // Der Schluessel kommt ueber den Altbestand-Weg in den Schluesselbund (wie P15): Klartext in data.json, kalter Start.
+    const pre = await c.cdp.evaluate<{ ok: boolean }>(`
+      const id = ${q(PLUGIN_ID)};
+      const path = app.vault.configDir + "/plugins/" + id + "/data.json";
+      await app.plugins.disablePlugin(id);
+      const alt = JSON.parse(await app.vault.adapter.read(path));
+      alt.endpoints = [{ url: ${q(c.fake.url)}, apiKey: ${q(P55_KEY)}, model: ${q(FAKE_MODEL)} }];
+      alt.endpointChoice = {};
+      await app.vault.adapter.write(path, JSON.stringify(alt, null, 2));
+      await app.plugins.enablePlugin(id);
+      await new Promise((r) => setTimeout(r, 600));
+      await app.plugins.plugins[id]?.resolveEndpoint();
+      await new Promise((r) => setTimeout(r, 800));
+      return { ok: !!app.plugins.plugins[id] };
+    `);
+    if (!pre.ok) throw new Vorbedingung("settings-assistant laesst sich nicht neu laden");
+    secretId = (await c.cdp.evaluate<{ id: string | null }>(`return { id: app.plugins.plugins[${q(PLUGIN_ID)}].settings.endpoints[0]?.secretId ?? null };`)).id;
+    if (secretId === null) throw new Vorbedingung("der Schluessel liegt nicht im Schluesselbund (keine secretId in der Zeile)");
+    const anA = await p55Senden(c, c.fake, "P55 first server");
+    if (anA !== `Bearer ${P55_KEY}`) throw new Vorbedingung(`Positivkontrolle: Server A sieht den Schluessel nicht (${anA === null ? "keine Anfrage" : "anderer Header"})`);
+
+    // Adresse auf den anderen Server, wie ein anderes Geraet oder die Zeile sie aendert: Liste setzen, speichern, neu aufloesen.
+    const nach = await c.cdp.evaluate<{ url: string | null; key: boolean }>(`
+      const p = app.plugins.plugins[${q(PLUGIN_ID)}];
+      p.settings.endpoints = p.settings.endpoints.map((e) => ({ ...e, url: ${q(b.url)} }));
+      p.llm.invalidate();
+      await p.saveSettings();
+      const ep = await p.resolveEndpoint();
+      return { url: ep ? ep.url : null, key: !!ep && ep.apiKey === ${q(P55_KEY)} };
+    `);
+    const anB = await p55Senden(c, b, "P55 second server");
+    const anfragenB = b.koepfe.length;
+    const leck = b.koepfe.filter((k) => k.includes(P55_KEY)).length;
+
+    stelle = await openSettings(c.cdp, c.port);
+    await sleep(1200);
+    const zeile = await stelle.cdp.evaluate<{ hinweis: boolean; knopf: boolean }>(`
+      const k = Array.from(document.querySelectorAll("button")).find((x) => x.textContent === "Use it here too");
+      (k ?? document.querySelector(".okit-ep-secret"))?.scrollIntoView({ block: "center" });
+      await new Promise((r) => setTimeout(r, 300));
+      return { hinweis: document.body.textContent.includes("Key belongs to another server"), knopf: !!k };
+    `);
+    if (BILDER !== undefined) {
+      mkdirSync(BILDER, { recursive: true });
+      writeFileSync(join(BILDER, "p55-key-belongs-to-another-server.png"), await capture(stelle.cdp));
+    }
+    await stelle.cdp.evaluate(`Array.from(document.querySelectorAll("button")).find((x) => x.textContent === "Use it here too")?.click(); await new Promise((r) => setTimeout(r, 1500)); return { ok: true };`);
+    const weg = await stelle.cdp.evaluate<boolean>(`return !document.body.textContent.includes("Key belongs to another server");`);
+    closeSettings(c.cdp, stelle);
+    stelle = null;
+    const danach = await p55Senden(c, b, "P55 allowed server");
+
+    record(pn("P55"), nach.url === b.url && !nach.key && anfragenB > 0 && anB !== null && leck === 0 && zeile.hinweis && zeile.knopf && weg && danach === `Bearer ${P55_KEY}`,
+      `neue Adresse aufgeloest ${String(nach.url === b.url)}, Schluessel im aufgeloesten Endpunkt ${String(nach.key)} · Chat an B gesendet ${String(anB !== null)} · ${anfragenB} Anfrage(n) an B, davon mit Schluessel ${leck} · Zeile: Hinweis ${String(zeile.hinweis)}, Knopf ${String(zeile.knopf)} · nach Klick Hinweis weg ${String(weg)}, B sieht den Schluessel ${String(danach === `Bearer ${P55_KEY}`)}`);
+  } finally {
+    closeSettings(c.cdp, stelle);
+    await zurueck.schliesse();
+    await b.close();
+  }
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
+  BILDER = args.value("bilder");
   MUTATION = args.value("mutation");
   if (args.has("setup")) { setupVault(); console.log("\nDen Vault in der Zweitinstanz oeffnen, dann: npm run smoke:gui -- --port <PORT>"); return; }
   const port = Number(args.value("port"));
@@ -2419,7 +2526,7 @@ async function main(): Promise<void> {
         [pn("P1"), p1], [pn("P2"), p2], [pn("P13"), p13], [pn("P7"), p7], [pn("P14"), p14],
         [pn("P3"), p3], [pn("P4"), p4], [pn("P5"), p5], [pn("P11"), p11], [pn("P6"), p6],
         [pn("P9"), p9], [pn("P10"), p10], [pn("P8"), p8p12], [pn("P15"), p15], [pn("P16"), p16], [pn("P17"), p17], [pn("P18"), p18], [pn("P19"), p19], [pn("P20"), p20], [pn("P21"), p21], [pn("P22"), p22], [pn("P23"), p23], [pn("P25"), p25], [pn("P26"), p26],
-        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51], [pn("P52"), p52p54],
+        [pn("P32"), p32], [pn("P33"), p33p34], [pn("P35"), p35], [pn("P36"), p36], [pn("P37"), p37], [pn("P38"), p38], [pn("P39"), p39], [pn("P40"), p40], [pn("P41"), p41], [pn("P42"), p42], [pn("P43"), p43], [pn("P44"), p44p46], [pn("P47"), p47], [pn("P48"), p48], [pn("P49"), p49], [pn("P50"), p50], [pn("P51"), p51], [pn("P52"), p52p54], [pn("P55"), p55],
       ];
       // `--nur P41`: nur dieser Punkt (Mutationsprobe, Wiederholung); die übrigen zählen dann als „nichts gemessen“, die Bilanz ist keine Vollbilanz.
       const nur = args.value("nur");

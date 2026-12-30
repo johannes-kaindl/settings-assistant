@@ -1,4 +1,4 @@
-// vendored from code-kit@0.145.0, src/ts/pure/chat-archive-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from code-kit@0.152.0, src/ts/pure/chat-archive-store.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 /** The store of the chat history: one `.json` per chat in a vault folder, through a narrow adapter (`app.vault.adapter` satisfies it).
  *  **No `obsidian` import** (decision of the master F-G2, 2026-10-27): adapter, clock and `normalizePath` come as parameters, so that
  *  Koda uses the same store with `payloadType: "koda-log/1"`. The dialog (`SuggestModal`) and the settings rows live in their own files
@@ -35,6 +35,7 @@ import {
 } from "./chat-archive";
 import { chatRounds, type ChatHistory, type JsonValue } from "./chat-history";
 import { resolveChatArchiveStrings, type ChatArchiveStrings, type ChatArchiveStringsOverride } from "./chat-archive-strings";
+import { quietMarks } from "./quiet-text";
 import { baseName, checkRelPath, isPathSegment } from "./rel-path";
 import { runExclusive } from "./run-exclusive";
 import { neutralizeModelMarkdown } from "./safe-markdown";
@@ -122,7 +123,7 @@ export interface ChatArchive {
 export type ChatArchiveFolderCheck = { ok: true; folder: string } | { ok: false; reason: string };
 
 /** The folder from a setting: empty (only whitespace) counts as the default, a trailing slash is forgiven. Invalid: absolute, `..`, a `.` segment,
- *  backslash, empty segment, a folder starting with `.` (Obsidian neither shows nor syncs hidden folders), the config folder. */
+ *  backslash, empty segment, a segment starting with `.` at any level (Obsidian neither shows nor syncs hidden folders), the config folder. */
 export function checkChatArchiveFolder(raw: string, defaultFolder: string, configDir?: string): ChatArchiveFolderCheck {
   const trimmed = raw.trim();
   let value = defaultFolder;
@@ -133,8 +134,8 @@ export function checkChatArchiveFolder(raw: string, defaultFolder: string, confi
   }
   const r = checkRelPath(value);
   if (!r.ok) return { ok: false, reason: r.problem };
+  if (r.segments.some((s) => s.startsWith("."))) return { ok: false, reason: "hidden" };
   const first = r.segments[0] ?? "";
-  if (first.startsWith(".")) return { ok: false, reason: "hidden" };
   if (configDir !== undefined && configDir !== "" && first.toLowerCase() === configDir.toLowerCase()) return { ok: false, reason: "config-dir" };
   return { ok: true, folder: r.path };
 }
@@ -320,7 +321,7 @@ export function createChatArchive(opts: ChatArchiveOptions): ChatArchive {
         const taken = new Set((await adapter.list(norm(folder))).files.map(baseName));
         const mdName = uniqueChatFileName(`${name.slice(0, -".json".length)}.md`, taken);
         const path = norm(`${folder}/${mdName}`);
-        await adapter.write(path, noteWithHead(r, body));
+        await adapter.write(path, noteWithHead(r, quietMarks(body)));
         return path;
       } catch (e) {
         report(strings.exportFailed, e);
@@ -336,14 +337,14 @@ export function createChatArchive(opts: ChatArchiveOptions): ChatArchive {
 
 const PLAIN_YAML = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
 
-/** The head of the note: `okit_chat_export: true` (so a `.md` in the folder never counts as a chat), `created`, `model` (only if there is one). */
+/** Head and body of the note go through `quiet-text`. The head: `okit_chat_export: true` (so a `.md` in the folder never counts as a chat), `created`, `model` (only if there is one). */
 function noteWithHead(record: ChatRecord, body: string): string {
-  const model = record.model === null ? [] : [`model: ${PLAIN_YAML.test(record.model) ? record.model : JSON.stringify(record.model)}`];
+  const model = record.model === null ? [] : [`model: ${PLAIN_YAML.test(record.model) ? record.model : JSON.stringify(quietMarks(record.model))}`];
   return ["---", "okit_chat_export: true", `created: ${record.created}`, ...model, "---", "", body].join("\n");
 }
 
 /** Per round `## Question`, the collapsed thinking block (`> [!note]-`, every line with `> `, empty lines too), `## Answer` (headings from the strings). The question is the user's own text and goes in
- *  unchanged; answer and thinking block are model text and go through `neutralizeModelMarkdown` (no remote image, no processor fence). Only for
+ *  as it is; answer and thinking block are model text and go through `neutralizeModelMarkdown` (no remote image, no processor fence). Only for
  *  `okit-chat-history/1`; otherwise `null` (the host renders itself). */
 function renderChatNote(record: ChatRecord, strings: ChatArchiveStrings): string | null {
   if (record.payloadType !== "okit-chat-history/1") return null;
