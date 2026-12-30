@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ### Changed
 
-- If the chosen endpoint is switched off, the chat keeps the conversation and the model row offers the other endpoints. The note now reads "No usable chat model is set up."
+- If the chosen endpoint is switched off, the chat keeps the conversation and the model row offers the other endpoints. Nothing is sent until you pick one or the chosen endpoint is back. The note now reads "No usable chat model is set up."
 - If the plugin's own `data.json` is there but cannot be read (half written, empty, damaged), the plugin does not start and leaves the file as it is. A notice offers to start over with default settings and says that the retention of snapshots then has its default values.
 
 ### Fixed

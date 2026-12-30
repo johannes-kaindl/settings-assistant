@@ -122,7 +122,7 @@ const PUNKTE = [
   "P42 Linkschutz-Haertung (code-kit 0.68.0, dom-guard 0.88.0): rohes HTML im beobachteten Bereich des Chats verliert <form>, formaction, on*-Attribute und ping, der https-Link bleibt; Gegenprobe: dasselbe HTML ausserhalb behaelt alle Marker",
   "P43 Befehl „Save plugin settings as profile note…“: Auswahl nennt sa-probe (nie das eigene Plugin), die Notiz entsteht neben der offenen Notiz, ohne den Schluessel, die Meldung nennt den zurueckgehaltenen Pfad, und gegen denselben Stand geprueft aendert sie nichts (nur die Schluessel-Zeile bleibt „secret“)",
   "P44 Modellzeile mit Gruppen (obsidian-kit 0.89.0, Fake-Manager mit drei Endpunkten): ohne Manager keine Gruppe, mit Manager eine Gruppe je Endpunkt (der unerreichbare mit gesperrtem Hinweis), die Wahl unter dem zweiten Endpunkt bindet Endpunkt UND Modell",
-  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt der Chat den Grund mit Knopf und nimmt keine Eingabe an (strictChoice: keiner springt ein), Wahl, Gespraech und Entwurf sind wieder da, sobald der Endpunkt zurueck ist",
+  "P45 Verwaiste Wahl: schaltet der Manager den gewaehlten Endpunkt ab, zeigt der Chat den Grund mit Knopf ueber dem stehenden Gespraech und sendet nichts (strictChoice: keiner springt ein), die Modellzeile bietet die anderen Endpunkte; Wahl, Gespraech und Entwurf sind wieder da, sobald der Endpunkt zurueck ist",
   "P46 Selbst-Abo: meldet der Manager eine Aenderung (Endpunkt entfernt), zeichnet die Zeile neu, ohne dass der Wirt sie neu baut oder die Ansichten aktualisiert",
   "P47 Befehle zu den Knoepfen mit Wirkung nach aussen: „Apply profile in this note…“ oeffnet den Anwenden-Dialog (ohne Profilblock nicht verfuegbar), „Save latest suggestion as profile note“ legt die Notiz an (ohne Vorschlag nicht verfuegbar)",
   "P48 Zahlenwache am echten Adapter: eine data.json mit 9007199254740993 wird nicht angeboten und bleibt byte-gleich, ein Profil-Text mit der Zahl wird abgelehnt; Gegenprobe: das von JavaScript selbst geschriebene 18446744073709552000 wird angewendet und bleibt stehen",
@@ -1685,7 +1685,7 @@ async function p44p46(c: Ctx): Promise<void> {
     }
 
     // --- P45: verwaiste Wahl ------------------------------------------------------------------
-    // Mit `strictChoice` springt kein Endpunkt ein: das Fenster zeigt den Leerzustand mit Grund und Knopf statt Verlauf, Eingabe und Modellzeile; Gespraech und Entwurf muessen das ueberstehen.
+    // Mit `strictChoice` springt kein Endpunkt ein: ueber dem stehenden Gespraech steht der Grund mit Knopf, Senden ist gesperrt (Knopf und Enter), die Modellzeile bietet die anderen Endpunkte (Kit SK-19).
     const vorWaise = await warte(`z.text === "z-zwei"`, 5000);
     if (vorWaise === null) unmeasured(P45, "die Wahl z-zwei war vor dem Abschalten nicht gezeigt (P44 hat sie nicht gesetzt): die Ausgangslage fehlt");
     else {
@@ -1693,8 +1693,10 @@ async function p44p46(c: Ctx): Promise<void> {
         const sicht = (el) => !!el && !el.classList.contains("okit-chat-hidden") && el.getClientRects().length > 0;
         const leer = document.querySelector(".okit-chat-empty"), log = document.querySelector(".okit-chat-log"), i = document.querySelector(".okit-chat-input"), w = document.querySelector(".okit-model-bar-warn"), s = document.querySelector(".okit-model-bar-select");
         return { leer: sicht(leer), grund: leer?.querySelector(".okit-chat-empty-text")?.textContent ?? "", knopf: sicht(leer?.querySelector("button.mod-cta")), eingabe: sicht(i), entwurf: i?.value ?? "", verlauf: sicht(log) ? log.textContent : "",
-          zeile: s?.selectedOptions[0]?.textContent ?? null, warn: !!w && !w.classList.contains("is-hidden") };`;
-      type Stand45 = { leer: boolean; grund: string; knopf: boolean; eingabe: boolean; entwurf: string; verlauf: string; zeile: string | null; warn: boolean };
+          zeile: s?.selectedOptions[0]?.textContent ?? null, warn: !!w && !w.classList.contains("is-hidden"),
+          sendeZu: document.querySelector(".okit-chat-send")?.disabled === true,
+          andere: s ? [...s.querySelectorAll("optgroup option")].filter((o) => !o.disabled).map((o) => o.textContent ?? "") : [] };`;
+      type Stand45 = { leer: boolean; grund: string; knopf: boolean; eingabe: boolean; entwurf: string; verlauf: string; zeile: string | null; warn: boolean; sendeZu: boolean; andere: string[] };
       const lies45 = (): Promise<Stand45> => c.cdp.evaluate<Stand45>(LIES45);
       const FRAGE = "P45 Gespraech bleibt stehen", ENTWURF = "P45 angefangener Entwurf";
       await c.cdp.evaluate(`const i = document.querySelector(".okit-chat-input"); i.value = ${q(FRAGE)}; i.dispatchEvent(new Event("input", { bubbles: true })); document.querySelector(".okit-chat-send").click(); return { ok: true };`);
@@ -1709,6 +1711,11 @@ async function p44p46(c: Ctx): Promise<void> {
       await pollUntil<{ ok: boolean }>(c.cdp, `const l = document.querySelector(".okit-chat-empty"); return l && !l.classList.contains("okit-chat-hidden") ? { ok: true } : null;`, 10_000, 250).catch(() => null);
       await sleep(1000);
       const ab = await lies45();
+      if (BILDER !== undefined) { mkdirSync(BILDER, { recursive: true }); writeFileSync(join(BILDER, "p45-chosen-endpoint-switched-off.png"), await capture(c.cdp)); }
+      // Senden versuchen (Knopf und Enter): es darf nichts hinausgehen und der Entwurf muss stehen bleiben.
+      await c.cdp.evaluate(`document.querySelector(".okit-chat-send")?.click(); document.querySelector(".okit-chat-input")?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); return { ok: true };`);
+      await sleep(1500);
+      const nachVersuch = await lies45();
       const waehrend = await gespeicherteWahl();
       const anfragenAb = c.fake.bodies.length;
       await fakeManagerAendere(c.cdp, { enabled: { zwei: true } });
@@ -1718,7 +1725,8 @@ async function p44p46(c: Ctx): Promise<void> {
       const danach = await lies45();
       if (beantwortet === null) unmeasured(P45, `das Gespraech vor dem Abschalten kam nicht zustande · davor ${JSON.stringify(davor)}`);
       else record(P45, !davor.leer && davor.verlauf.includes(FRAGE)
-          && ab.leer && /switched off|abgeschaltet/i.test(ab.grund) && ab.knopf && !ab.eingabe && anfragenAb === anfragenDavor
+          && ab.leer && /switched off|abgeschaltet/i.test(ab.grund) && ab.knopf && ab.verlauf.includes(FRAGE) && ab.sendeZu && anfragenAb === anfragenDavor
+          && nachVersuch.entwurf === ENTWURF && ab.andere.includes("qwen-smoke")
           && JSON.stringify(waehrend) === JSON.stringify({ endpointId: "zwei", model: "z-zwei" })
           && zurueck !== null && !danach.leer && danach.eingabe && danach.verlauf.includes(FRAGE) && danach.entwurf === ENTWURF,
         `abgeschaltet ${JSON.stringify({ ...ab, verlauf: ab.verlauf.slice(0, 40) })} · Anfragen ${String(anfragenDavor)}→${String(anfragenAb)} · data.json ${JSON.stringify(waehrend)} · wieder an: Zeile ${JSON.stringify(danach.zeile)}, Verlauf da ${String(danach.verlauf.includes(FRAGE))}, Entwurf „${danach.entwurf}“`);
