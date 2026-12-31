@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Changed
+
+- Past chats are kept from the start (50 chats), so your questions, the answers and the sent context (setting values, withheld keys left out) are written into your vault. A value you have stored stays; set **Chats to keep** to 0 to turn it off.
+- **New chat** sits at the top right of the chat, no longer left of Send.
+- In the **Request** section there is no separate field for `reasoning_effort` any more where a thinking level exists. A value stored there keeps working and stays visible until you choose another level or reset it.
+
 ## [0.23.0] — 2026-12-30
 
 ### Added
