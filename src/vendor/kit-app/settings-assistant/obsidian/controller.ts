@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/settings-assistant/obsidian/controller.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import { mainMarkdownView } from "../../../kit-obsidian/main-markdown-view";
 import { registerThinkingCommand } from "../../../kit-obsidian/model-bar";
 import { Component, MarkdownRenderer, MarkdownView, Notice, normalizePath, type Plugin, type WorkspaceLeaf } from "obsidian";
@@ -35,7 +35,7 @@ import type { SettingsProfile } from "../core/types";
 import { errorMessage } from "../../../kit/error-message";
 import { addOpenSidebarCommand } from "../../../kit-obsidian/sidebar-view";
 
-/** `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird die Vorgabe dieses Plugins (0, Verlauf aus), nicht die des Kits (50): ein kaputter Eintrag schaltet den Verlauf nie ein. */
+/** `clampChatKeep` liegt im Kit-Modul mit `obsidian`-Import und kann deshalb nicht in `core/` stehen. Ein Wert, der keine Zahl ist, wird 0 (Verlauf aus), nicht die Vorgabe 50: ein kaputter Eintrag schaltet den Verlauf nie ein. */
 function normalizeChatSettings(settings: SettingsAssistantSettings): void {
   settings.chatKeep = typeof settings.chatKeep === "number" ? clampChatKeep(settings.chatKeep) : 0;
   if (typeof settings.chatFolder !== "string") settings.chatFolder = "";

@@ -1,4 +1,4 @@
-// vendored from obsidian-kit@0.172.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
+// vendored from obsidian-kit@0.174.0, src/apps/settings-assistant/core/settings.ts — do not hand-edit; re-vendor via tools/sync-kit.sh
 import type { EndpointConfig } from "../../../kit/endpoint_config";
 import type { EndpointChoice } from "../../../kit/endpoint-source";
 import type { ChatInputPosition } from "../../../kit-obsidian/chat-input-settings";
@@ -17,7 +17,7 @@ export interface SettingsAssistantSettings {
   request: RequestSettings;
   /** Ordner der vergangenen Chats im Vault (leer = `<Plugin-Name>/Chats`); der Speicher prüft ihn. */
   chatFolder: string;
-  /** Wie viele vergangene Chats bleiben (0 bis 500; 0 = kein Verlauf). Vorgabe 0 = Verlauf aus (Entscheidung Johannes 2026-11-01); das Kit schlüge 50 vor (`DEFAULT_CHAT_KEEP`), `tests/settings.test.ts` hält den Unterschied fest. */
+  /** Wie viele vergangene Chats bleiben (0 bis 500; 0 = kein Verlauf). Vorgabe 50 wie das Kit (Entscheidung Johannes 2026-12-29). */
   chatKeep: number;
   /** Eingabe des Chat-Fensters (Kit `chat-input-settings`, Schlüssel wie in vault-rag): wo sie sitzt, und ob Enter sendet oder eine neue Zeile macht. */
   chatInputPosition: ChatInputPosition;
@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS: SettingsAssistantSettings = {
   endpointChoice: {},
   request: DEFAULT_REQUEST_SETTINGS,
   chatFolder: "",
-  chatKeep: 0,
+  chatKeep: 50,
   // Wie `CHAT_INPUT_DEFAULTS` des Kits (`tests/apps/settings-assistant/chat-input.test.ts` hält sie gleich); der Wert selbst käme über eine Datei, die `obsidian` lädt.
   chatInputPosition: "bottom",
   enterSends: true,
