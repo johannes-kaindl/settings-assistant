@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.0] — 2026-12-31
+
 ### Changed
 
 - Past chats are kept from the start (50 chats), so your questions, the answers and the sent context (setting values, withheld keys left out) are written into your vault. A value you have stored stays; set **Chats to keep** to 0 to turn it off.
