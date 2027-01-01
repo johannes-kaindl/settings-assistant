@@ -4,6 +4,11 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- If the chat view is closed and built again, the conversation keeps being saved into the same file instead of a second one.
+- If LLM Endpoint Manager answers in an unexpected form, the plugin reports that there is no usable endpoint instead of failing.
+
 ## [0.24.0] — 2026-12-31
 
 ### Changed
