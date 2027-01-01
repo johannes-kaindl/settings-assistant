@@ -1,7 +1,7 @@
 {
   "sources": {
     "obsidian-kit": {
-      "ref": "0.174.0"
+      "ref": "0.178.0"
     },
     "code-kit": {
       "ref": "0.153.0"
@@ -139,7 +139,8 @@
         "quiet-note",
         "quiet-places",
         "round-model",
-        "strict-text"
+        "strict-text",
+        "link-after-move"
       ],
       "rewrite": [
         [
@@ -153,6 +154,10 @@
         [
           "../pure/",
           "./"
+        ],
+        [
+          "../obsidian/",
+          "../kit-obsidian/"
         ]
       ]
     },
@@ -244,7 +249,8 @@
         "plugin-dir",
         "settings-file-notices",
         "short-name",
-        "transport-error-texts"
+        "transport-error-texts",
+        "notes-rewritten-by-move"
       ],
       "rewrite": [
         [
@@ -281,6 +287,10 @@
         ],
         [
           "../../pure/",
+          "../../kit/"
+        ],
+        [
+          "../../vendor/code-kit/web/",
           "../../kit/"
         ]
       ]
@@ -319,6 +329,10 @@
         [
           "../../../pure/",
           "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
+          "../../../kit/"
         ]
       ]
     },
@@ -354,6 +368,10 @@
         ],
         [
           "../../../pure/",
+          "../../../kit/"
+        ],
+        [
+          "../../../vendor/code-kit/web/",
           "../../../kit/"
         ]
       ]
