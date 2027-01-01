@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.24.1] — 2027-01-01
+
 ### Fixed
 
 - If the chat view is closed and built again, the conversation keeps being saved into the same file instead of a second one.
